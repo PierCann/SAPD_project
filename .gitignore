@@ -1,0 +1,28 @@
+# Sistema e IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Segreti e variabili d'ambiente
+.env
+.env.*
+!.env.example
+
+# Dipendenze e build (Node / Frontend / Backend JS)
+node_modules/
+dist/
+build/
+.next/
+
+# Ambiente virtuale e cache (Python)
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Build (Java / C#)
+target/
+bin/
+obj/
