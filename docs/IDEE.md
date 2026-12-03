@@ -58,3 +58,25 @@ Ogni azione dei giocatori ("entro nella stanza", "rispondo Observer") viene salv
 In tutto sono 7 pattern. Se vi sembrano troppi per il 13/12 si possono ridurre. Il minimo sensato è uno per idea: **Observer**, **Strategy** e **Command**.
 
 Commenti e proposte alternative sono benvenuti: aggiungeteli qui sotto.
+
+---
+
+## Commenti e miglioramenti alle proposte (Pierpaolo)
+
+Ottima impostazione: collegare i pattern GoF direttamente alle 4 schermate rende i diagrammi UML molto chiari per la consegna del 13/12. Propongo qualche raffinamento tecnico sulle tre idee per evitare sovrapposizioni con i pattern architetturali già consegnati:
+
+### 1. Idea 1 (`State` + `Observer`) — Gestione timer e payload eventi
+* **Timer delegato allo `State`:** Quando scade il timer del round, il task schedulato sul server invoca semplicemente `partita.terminaRound()`. Sarà `RoundAttivoState` a gestire la transizione verso `FineRoundState` e a ignorare eventuali risposte arrivate fuori tempo massimo, evitando logica di controllo dentro gli `Observer`.
+* **Eventi tipizzati per gli `Observer`:** Invece di un generico `update()`, conviene notificare oggetti evento specifici (`RoundIniziatoEvent`, `RispostaAccettataEvent`, `FineRoundEvent`). In questo modo `WebSocketObserver` (Pietro) e `ClassificaObserver` reagiscono solo agli eventi di loro competenza senza accedere allo stato interno di `Partita`.
+
+### 2. Idea 2 (`Factory Method` + `Strategy`) — Estendibilità punteggi
+* **Eventuale `Decorator` sui punteggi:** `Strategy` funziona benissimo per la regola base del round (`PunteggioEsatto`, `PunteggioParziale`, `BonusVelocita`). Se vogliamo aggiungere modificatori dinamici (es. bonus *streak* per risposte consecutive o malus per un aiuto usato), possiamo avvolgere la strategia scelta con un **Decorator** (`StreakBonusDecorator`) invece di creare sottoclassi combinatorie.
+
+### 3. Idea 3 (`Command` + `Iterator` + `Adapter`) — Chiarimento su `Adapter` e proposta `Memento`
+* **Distinzione tra `Adapter` GoF e Architettura Esagonale:** Definire un'interfaccia `EventStore` con implementazione PostgreSQL e In-Memory rientra già nel pattern architetturale *Port & Adapters* (o *Repository*) consegnato in precedenza. Per evitare contestazioni nel PDF dei pattern GoF, abbiamo due opzioni:
+  1. **Circoscrivere l'`Adapter` GoF:** usarlo specificamente per adattare l'API di una libreria esterna (es. il client del broker Pub/Sub o il driver raw del database) all'interfaccia interna del dominio.
+  2. **Sostituire `Adapter` con `Memento` (`PartitaMemento`):** salvando uno snapshot immutabile dello stato della partita a ogni fine round, `ReplayIterator.seek(n)` (Schermata 4) può saltare direttamente a un round preciso senza dover ricalcolare tutti gli eventi da zero.
+* **Catena unica `Command → State → EventStore`:** I `Command` (`EntraNellaStanzaCommand`, `RispondiCommand`) fungono da unico ingresso dal layer WebSocket/HTTP: eseguono l'azione su `Partita` (validata dallo `State` corrente) e producono l'evento da salvare nello store.
+
+### Proposta per la consegna del 13/12
+Confermerei il nucleo completo (**State, Observer, Strategy, Command, Iterator**) aggiungendo **Factory Method** e uno tra **Memento** o **Adapter** (circoscritto al driver/broker esterno), fissando fin da subito i nomi esatti delle classi così da allineare codice backend e diagrammi UML.
