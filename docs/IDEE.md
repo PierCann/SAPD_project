@@ -80,3 +80,25 @@ Ottima impostazione: collegare i pattern GoF direttamente alle 4 schermate rende
 
 ### Proposta per la consegna del 13/12
 Confermerei il nucleo completo (**State, Observer, Strategy, Command, Iterator**) aggiungendo **Factory Method** e uno tra **Memento** o **Adapter** (circoscritto al driver/broker esterno), fissando fin da subito i nomi esatti delle classi così da allineare codice backend e diagrammi UML.
+
+---
+
+## Dove salvare le domande (Andrea)
+
+`ARCHITECTURE.md` non dice dove stanno le domande: PostgreSQL contiene solo `domain_events`, `round_snapshots` e le proiezioni. Propongo, **per ora**, di tenere il catalogo delle sfide in **file JSON dentro il repository**:
+
+```text
+backend/src/modules/game-engine/catalogo/
+├── riconosci-pattern.json
+├── trova-errore.json
+└── ruolo-classe.json
+```
+
+Ogni domanda contiene `id`, `versione`, `tipo`, testo, snippet di codice, opzioni, risposte corrette (anche più di una) e spiegazione del pattern. All'avvio il backend carica i file e la `SfidaFactory` crea la sfida giusta in base al `tipo`.
+
+**Perché JSON e non una tabella PostgreSQL**
+- Le domande si scrivono e si correggono facilmente e sono versionate con git.
+- Non servono endpoint REST né pagine per crearle e modificarle: non sono previsti nell'architettura e non portano punti per il 13/12.
+- Se più avanti vogliamo che il docente le modifichi dall'app, basta caricare il contenuto dei JSON in una tabella, senza toccare il resto del codice.
+
+**Attenzione per il replay (NFR-08):** l'evento `RoundIniziato` salvato in `domain_events` deve contenere una **copia della domanda**, o almeno `id` e `versione`. Così, se il file JSON viene corretto dopo la partita, il replay mostra comunque la domanda vista in classe.
