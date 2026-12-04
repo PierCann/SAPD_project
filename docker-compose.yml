@@ -1,10 +1,10 @@
 # Pattern Arena: ambiente Docker (vedi docs/ARCHITECTURE.md §8)
 #
-# Sviluppo (solo database):   docker compose up -d
-# Applicazione completa:      docker compose --profile full up -d --build
+# Applicazione completa:      docker compose up -d --build
+# Solo database (sviluppo):   docker compose up -d postgres
 #
-# backend e nginx sono nel profilo "full" perché richiedono il codice
-# (package.json) di backend/ e frontend/, che non esiste ancora.
+# Finché backend/ e frontend/ non contengono il codice (package.json),
+# la build di backend e nginx fallisce: per ora usare solo postgres.
 
 name: pattern-arena
 
@@ -28,7 +28,6 @@ services:
       retries: 10
 
   backend:
-    profiles: ["full"]
     build: ./backend
     restart: unless-stopped
     environment:
@@ -44,7 +43,6 @@ services:
         condition: service_healthy
 
   nginx:
-    profiles: ["full"]
     # l'immagine contiene la build React (frontend/Dockerfile) servita da nginx
     build: ./frontend
     restart: unless-stopped

@@ -25,16 +25,18 @@ Requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
    cp .env.example .env
    ```
 
-2. **Sviluppo**: avviare solo il database, poi backend e frontend in locale con `npm run start:dev` / `npm run dev`:
+2. **Applicazione completa**: avviare tutti i container, poi aprire http://localhost:8080
 
    ```bash
-   docker compose up -d
+   docker compose up -d --build
    ```
 
-3. **Applicazione completa** (quando esistono backend e frontend): aprire poi http://localhost:8080
+3. **Sviluppo**: avviare solo il database, poi backend e frontend in locale con `npm run start:dev` / `npm run dev`:
 
    ```bash
-   docker compose --profile full up -d --build
+   docker compose up -d postgres
    ```
 
-Per fermare tutto: `docker compose --profile full down`. Per cancellare anche i dati del database: aggiungere `-v`.
+> Finché `backend/` e `frontend/` non contengono il codice, la build del punto 2 fallisce: per ora usare il punto 3.
+
+Per fermare tutto: `docker compose down`. Per cancellare anche i dati del database: aggiungere `-v`.
