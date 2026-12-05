@@ -20,7 +20,7 @@ I quattro pattern intervengono in momenti diversi dello stesso round:
 1. il round inizia e **Factory Method** crea la sfida;
 2. una squadra risponde e **Strategy** calcola i punti base;
 3. **Decorator** aggiunge gli eventuali bonus;
-4. **Observer** avvisa classifica, studenti e docente.
+4. **Observer** pubblica l'aggiornamento a squadre e docente.
 
 ---
 
@@ -44,7 +44,7 @@ const factory = factories[question.type];            // es. RecognizePatternFact
 const challenge: Challenge = factory.createChallenge(question);
 ```
 
-**Perché.** Per aggiungere un nuovo tipo di sfida bastano una nuova `ConcreteFactory` e una nuova `Challenge`, senza modificare il motore (principio Open/Closed).
+**Perché.** Per aggiungere un nuovo tipo di sfida bastano una nuova `ConcreteFactory` e una nuova `Challenge`, senza modificare il motore (principio Open/Closed). È così che il codice soddisfa lo scenario **QA-06** della consegna architetturale: aggiungere una nuova sfida GoF lasciando stabili i moduli non correlati.
 
 ---
 
@@ -64,9 +64,11 @@ const challenge: Challenge = factory.createChallenge(question);
 
 | Strategia | Regola |
 |---|---|
-| `ExactScoring` | 100 punti se la risposta è corretta, 0 altrimenti |
+| `ExactScoring` | 100 punti se la risposta è corretta, 0 altrimenti. **Regola predefinita** |
 | `PartialScoring` | punti in proporzione alle risposte corrette scelte (domande con più risposte valide) |
-| `SpeedBonusScoring` | 100 punti più un bonus in base ai secondi rimasti |
+| `SpeedBonusScoring` | 100 punti più un bonus in base ai secondi rimasti. Opzionale, su scelta del docente |
+
+Le regole e i bonus legati al tempo sono **opzionali**: la sola velocità non deve sostituire il ragionamento progettuale (integrazione pedagogica, NFR-18–20 della consegna architetturale).
 
 ```ts
 const round = new Round(new SpeedBonusScoring());
@@ -79,7 +81,7 @@ round.score(answer, 8);
 
 ## 3. Decorator: bonus sul punteggio
 
-**Problema.** Sopra la regola base il docente può attivare dei bonus. Creare una sottoclasse per ogni combinazione di regola e bonus porterebbe a un'esplosione di classi.
+**Problema.** Sopra la regola base il docente può attivare dei bonus **opzionali**, disattivati per impostazione predefinita. Creare una sottoclasse per ogni combinazione di regola e bonus porterebbe a un'esplosione di classi.
 
 **Dove.** Modulo `game-engine`, insieme a Strategy. I bonus si attivano nella lobby (schermata 1).
 
@@ -114,7 +116,11 @@ Ogni decoratore chiama prima lo strato interno e poi aggiunge il proprio bonus.
 
 ## 4. Observer: notifiche degli eventi di partita
 
-**Problema.** Quando nella partita succede qualcosa, più parti del sistema devono reagire: la classifica, i browser dei giocatori, il pannello del docente. Se `Game` le chiamasse una per una, ogni nuova reazione richiederebbe di modificarla.
+**Problema.** Quando nella partita succede qualcosa, l'aggiornamento va comunicato a destinatari diversi:
+- ai client di tutti i partecipanti, con lo stato della partita e la classifica aggiornata;
+- al solo docente, con le informazioni riservate come il numero di squadre che hanno già risposto.
+
+Se `Game` chiamasse direttamente ciascun canale, sarebbe legata allo strato di trasporto e ogni nuovo destinatario richiederebbe di modificarla.
 
 **Dove.**
 - **Backend**: `Game` (modulo `game-engine`) annuncia gli eventi; gli observer stanno in `game-engine` e `transport`.
@@ -128,22 +134,30 @@ Ogni decoratore chiama prima lo strato interno e poi aggiunge il proprio bonus.
 | IObservable | `GameSubject`, con `addObserver`, `removeObserver`, `notifyAll` |
 | ConcreteObservable | `Game` |
 | IObserver | `GameObserver`, con `notify(event)` |
-| ConcreteObserver | `LeaderboardObserver`, `WebSocketObserver`, `TeacherPanelObserver` |
+| ConcreteObserver | `SessionRoomObserver`, `TeacherRoomObserver` |
 
 | Observer | Reazione |
 |---|---|
-| `LeaderboardObserver` | aggiorna punteggi e posizioni delle squadre |
-| `WebSocketObserver` | inoltra l'evento ai browser della stanza Socket.IO |
-| `TeacherPanelObserver` | aggiorna il contatore delle risposte ricevute, solo per il docente |
+| `SessionRoomObserver` | pubblica nella Room `session:{id}`, a docente e squadre, l'ingresso delle squadre, l'avvio e la chiusura dei round, la classifica aggiornata letta dalla proiezione e il podio finale |
+| `TeacherRoomObserver` | pubblica nella Room `teacher:{id}`, riservata al docente, l'avanzamento delle risposte ricevute |
 
-Gli observer ricevono **eventi tipizzati** invece di un generico `update()`: `TeamJoinedEvent`, `RoundStartedEvent`, `AnswerAcceptedEvent`, `RoundEndedEvent`, `GameFinishedEvent`.
+Gli observer ricevono **eventi tipizzati** invece di un generico `update()`. Sono gli eventi di dominio della consegna architetturale: `TeamJoined`, `RoundStarted`, `AnswerSubmitted`, `ScoreUpdated`, `RoundEnded`, `SessionFinished`.
+
+**Ordine delle operazioni** (come da consegna architetturale, ARCHITECTURE.md §5.2):
+1. una transazione salva gli eventi e aggiorna le proiezioni, classifica compresa;
+2. si aggiorna lo stato in memoria;
+3. solo a quel punto si chiama `notifyAll()`.
+
+Gli observer **non modificano** stato né punteggi: pubblicano solo ciò che è già stato confermato.
 
 ```ts
-game.addObserver(new LeaderboardObserver());
-game.addObserver(new WebSocketObserver());
-game.notifyAll(new AnswerAcceptedEvent(teamId, points));
+game.addObserver(new SessionRoomObserver("session:" + sessionId));
+game.addObserver(new TeacherRoomObserver("teacher:" + sessionId));
+
+// in submitAnswer(), dopo il commit della transazione:
+game.notifyAll(new ScoreUpdated(teamId, points));
 ```
 
-**Perché.** `Game` non conosce chi reagisce agli eventi. Una nuova reazione, come le learning analytics, si aggiunge con un nuovo observer senza toccare `Game`.
+**Perché.** `Game` non conosce Socket.IO né le Room, in linea con l'architettura esagonale. Un nuovo destinatario delle notifiche si aggiunge con un nuovo observer senza toccare `Game`.
 
 **Da non confondere** con il Pub/Sub per stanza già presentato nella consegna architetturale: quello riguarda il trasporto dei messaggi in rete, Observer riguarda le classi dentro l'applicazione.
