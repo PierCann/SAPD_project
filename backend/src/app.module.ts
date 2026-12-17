@@ -1,6 +1,6 @@
-import { DynamicModule, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
-import { Pool } from 'pg';
+import { EventStoreModule } from './modules/event-store/event-store.module';
 import { AppConfig } from './config';
 import { HealthController } from './modules/transport/health.controller';
 
@@ -8,13 +8,12 @@ const sensitive = ['password', 'authorization', 'token', 'jwt', 'secret'];
 export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]);
 
 @Module({ controllers: [HealthController] })
-export class AppModule implements OnApplicationShutdown {
-  constructor(private readonly pool: Pool) {}
-
+export class AppModule {
   static register(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
       imports: [
+        EventStoreModule.register(config.databaseUrl),
         LoggerModule.forRoot({
           pinoHttp: {
             level: config.logLevel,
@@ -25,23 +24,6 @@ export class AppModule implements OnApplicationShutdown {
           },
         }),
       ],
-      providers: [{
-        provide: Pool,
-        useFactory: () => {
-          const pool = new Pool({
-            connectionString: config.databaseUrl,
-            max: 5,
-            connectionTimeoutMillis: 3000,
-            query_timeout: 3000,
-          });
-          pool.on('error', () => Logger.error('Idle PostgreSQL connection lost', 'Pool'));
-          return pool;
-        },
-      }],
     };
-  }
-
-  onApplicationShutdown() {
-    return this.pool.end();
   }
 }

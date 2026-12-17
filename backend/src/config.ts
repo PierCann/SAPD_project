@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 
 type Environment = NodeJS.ProcessEnv;
 
@@ -47,10 +48,15 @@ export function validateConfig(env: Environment) {
 
 export type AppConfig = ReturnType<typeof validateConfig>;
 
+function loadEnvironment(file: string): Environment {
+  if (process.env.NODE_ENV === 'production' || !existsSync(file)) return process.env;
+  return { ...parseEnv(readFileSync(file, 'utf8')), ...process.env };
+}
+
+export function loadDatabaseUrl(file = resolve(process.cwd(), '../.env')): string {
+  return databaseUrl(loadEnvironment(file));
+}
+
 export function loadConfig(): AppConfig {
-  const file = resolve(__dirname, '../../.env');
-  if ((!process.env.NODE_ENV || process.env.NODE_ENV === 'development') && existsSync(file)) {
-    process.loadEnvFile(file);
-  }
-  return validateConfig(process.env);
+  return validateConfig(loadEnvironment(resolve(__dirname, '../../.env')));
 }

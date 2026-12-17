@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && node -e \"require('node:fs').cpSync('db','dist/db',{recursive:true})\"",
+    "db:migrate": "node -e \"require(require('node:fs').existsSync('db/migrate.js')?'./db/migrate.js':'./dist/db/migrate.js')\"",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "test": "jest --runInBand"
