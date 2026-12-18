@@ -1,0 +1,71 @@
+@import './assets/fonts/figtree.css';
+@import './components/ts-button.css';
+
+:root {
+  --paper: #f3eddf;
+  --surface: #fbf8f1;
+  --ink: #18191c;
+  --muted: #5b5850;
+  --line: #d8d0bd;
+  --mark: #ed4d22;
+  --ok: #1d6b3f;
+  --danger: #b3261e;
+
+  font-family: 'Figtree', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+}
+
+/* Pagine semplici (inizio e segnaposto). */
+.page {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+a {
+  color: inherit;
+}
+
+:where(a, button, select, input, summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.backend-status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.375rem;
+  border: 1px solid currentColor;
+}
+
+.backend-status--ok { color: var(--ok); }
+.backend-status--database-giu,
+.backend-status--irraggiungibile { color: var(--danger); }
+.backend-status--verifica { color: var(--muted); }
+
+.demo-banner {
+  padding: .55rem clamp(.875rem, 2.45vw, 2.5rem);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: .9rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.demo-banner strong {
+  font-weight: 650;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

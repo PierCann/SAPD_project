@@ -4,6 +4,8 @@ Serious game web, multiplayer e in tempo reale, sui design pattern GoF. Progetto
 
 Documentazione: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/IDEE.md`](docs/IDEE.md).
 
+> **Dati di esempio.** Per il momento il frontend mostra solo dati statici di esempio: codice partita, squadre e impostazioni della lobby sono finti (`frontend/src/state/mockLobby.ts`) e non vengono salvati. Lo segnala anche l'avviso in cima a ogni pagina. Il backend per ora espone solo `GET /api/health`; i dati veri arriveranno con gli endpoint REST e Socket.IO di `docs/ARCHITECTURE.md` §6.
+
 ## Struttura
 
 ```text
@@ -31,12 +33,14 @@ Requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
    docker compose up -d --build
    ```
 
-3. **Sviluppo**: avviare solo il database, poi backend e frontend in locale con `npm run start:dev` / `npm run dev`:
+3. **Sviluppo**: avviare solo il database, poi backend e frontend in locale (la prima volta, `npm install` in entrambe le cartelle):
 
    ```bash
    docker compose up -d postgres
+   cd backend && npm run start:dev    # http://localhost:3000/api
+   cd frontend && npm run dev         # http://localhost:5173
    ```
 
-> Finché `backend/` e `frontend/` non contengono il codice, la build del punto 2 fallisce: per ora usare il punto 3.
+   In sviluppo Vite inoltra `/api` e `/socket.io` al backend sulla porta 3000, come fa nginx in Docker.
 
 Per fermare tutto: `docker compose down`. Per cancellare anche i dati del database: aggiungere `-v`.

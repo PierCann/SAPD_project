@@ -2,9 +2,6 @@
 #
 # Applicazione completa:      docker compose up -d --build
 # Solo database (sviluppo):   docker compose up -d postgres
-#
-# Finché backend/ e frontend/ non contengono il codice (package.json),
-# la build di backend e nginx fallisce: per ora usare solo postgres.
 
 name: pattern-arena
 

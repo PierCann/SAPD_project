@@ -5,6 +5,10 @@ Thumbs.db
 .idea/
 *.log
 
+# Appunti personali in Markdown: chiamarli *.local.md o metterli in appunti/
+*.local.md
+appunti/
+
 # Segreti e variabili d'ambiente
 .env
 .env.*
