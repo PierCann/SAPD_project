@@ -1,11 +1,13 @@
 import {
   Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Injectable, Param,
-  ParseUUIDPipe, Post, Req, UseGuards,
+  ParseUUIDPipe, Post, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import { AuthService, type Principal } from '../sessions/auth.service';
 import { SessionsService } from '../sessions/sessions.service';
+import type { ServerResponse } from 'node:http';
+import { GamePipeline } from './game-pipeline';
 
 class LoginDto {
   @IsEmail()
@@ -46,7 +48,8 @@ export class JwtGuard implements CanActivate {
 
 @Controller()
 export class SessionsController {
-  constructor(private readonly auth: AuthService, private readonly sessions: SessionsService) {}
+  constructor(private readonly auth: AuthService, private readonly sessions: SessionsService,
+    private readonly pipeline: GamePipeline) {}
 
   @Post('auth/login')
   @HttpCode(200)
@@ -61,8 +64,11 @@ export class SessionsController {
   }
 
   @Post('sessions/:code/join')
-  join(@Param('code') code: string, @Body() body: JoinDto) {
-    return this.sessions.join(code, body.teamName, body.commandId);
+  join(@Param('code') code: string, @Body() body: JoinDto, @Res() response: ServerResponse) {
+    return this.pipeline.join(code, body.teamName, body.commandId, result => {
+      response.writeHead(201, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(result));
+    });
   }
 
   @Get('sessions/:id/state')

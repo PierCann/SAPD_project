@@ -1,7 +1,7 @@
 import { DomainError } from '../../shared/domain';
 import type { GameCommand, TimedCommand } from './commands';
 import type { GameEvent, GameObserver, GameSubject, TeamJoined } from './events';
-import { LobbyState, type GameState } from './game-state';
+import { ActiveRoundState, LobbyState, RoundEndedState, SessionFinishedState, type GameState } from './game-state';
 import { isCorrect, Round } from './scoring';
 import type { Challenge } from './challenge';
 
@@ -27,6 +27,33 @@ export class Game implements GameSubject {
   private readonly observers = new Set<GameObserver>();
 
   constructor(readonly sessionId: string, private readonly clock: () => number = Date.now) {}
+
+  // Restore committed facts without executing old commands or recalculating points.
+  static restore(id: string, state: {
+    phase: string; currentRoundNumber: number; expiresAt: Date | null;
+  }, teams: readonly {
+    teamId: string; correctStreak: number; answered: boolean; correct: boolean;
+  }[], challenge: Challenge, clock: () => number) {
+    const game = new Game(id, clock);
+    game.number = state.currentRoundNumber;
+    switch (state.phase) {
+      case 'LOBBY': break;
+      case 'ACTIVE':
+        if (!state.expiresAt) throw new DomainError('INVALID_STATE', 'Missing deadline');
+        game.state = new ActiveRoundState();
+        game.active = { challenge, round: new Round(), expiresAt: state.expiresAt.getTime(),
+          hasCorrect: teams.some(team => team.correct) };
+        break;
+      case 'ROUND_ENDED': game.state = new RoundEndedState(); break;
+      case 'SESSION_FINISHED': game.state = new SessionFinishedState(); break;
+      default: throw new DomainError('INVALID_STATE', 'Invalid phase');
+    }
+    for (const team of teams) {
+      const lastRound = game.active && !team.answered ? game.number - 1 : game.number;
+      game.teams.set(team.teamId, { lastRound, streak: team.correctStreak });
+    }
+    return game;
+  }
 
   get phase() { return this.state.phase; }
   get roundNumber() { return this.number; }

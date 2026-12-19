@@ -68,6 +68,19 @@ export class PostgresEventStoreAdapter implements EventStorePort {
 
   private async project(client: PoolClient, session: string, command: string, last: number, op: ProjectionUpdate) {
     switch (op.kind) {
+      case 'phase':
+        await client.query('UPDATE sessions SET status=$2, updated_at=now() WHERE id=$1', [session, op.phase]);
+        if (op.phase === 'ACTIVE') {
+          await client.query('UPDATE leaderboard_projections SET last_round_delta=0, updated_at=now() WHERE session_id=$1', [session]);
+        } else {
+          await client.query(
+            `UPDATE leaderboard_projections l SET correct_streak=0, updated_at=now()
+             WHERE session_id=$1 AND NOT EXISTS (SELECT 1 FROM round_answer_projections a
+               WHERE a.session_id=l.session_id AND a.team_id=l.team_id AND a.round_number=$2)`,
+            [session, op.roundNumber],
+          );
+        }
+        break;
       case 'session':
         await client.query(
           `INSERT INTO session_projections

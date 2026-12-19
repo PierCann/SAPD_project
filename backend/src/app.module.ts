@@ -4,6 +4,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthService } from './modules/sessions/auth.service';
 import { SessionsService } from './modules/sessions/sessions.service';
 import { SessionsController } from './modules/transport/sessions.controller';
+import { GameGateway } from './modules/transport/game.gateway';
+import { GamePipeline } from './modules/transport/game-pipeline';
+import { RoundSource } from './modules/transport/round-source';
+import { ReplayController } from './modules/transport/replay.controller';
 import { EventStoreModule } from './modules/event-store/event-store.module';
 import { AppConfig } from './config';
 import { HealthController } from './modules/transport/health.controller';
@@ -12,8 +16,8 @@ const sensitive = ['password', 'authorization', 'token', 'jwt', 'secret'];
 export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]);
 
 @Module({
-  controllers: [HealthController, SessionsController],
-  providers: [AuthService, SessionsService],
+  controllers: [HealthController, SessionsController, ReplayController],
+  providers: [AuthService, SessionsService, GamePipeline, GameGateway, RoundSource],
 })
 export class AppModule {
   static register(config: AppConfig): DynamicModule {

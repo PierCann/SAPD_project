@@ -17,6 +17,7 @@ export interface StoredEvent extends DomainEvent, GameCommand, EventData {
 }
 
 export type ProjectionUpdate =
+  | { kind: 'phase'; phase: string; roundNumber: number }
   | { kind: 'session'; phase: string; currentRoundNumber: number; teamCount: number; expiresAt: Date | null }
   | { kind: 'score'; teamId: string; teamName: string; delta: number; correctStreak: number }
   | { kind: 'answer'; teamId: string; roundNumber: number; isCorrect: boolean; pointsEarned: number };

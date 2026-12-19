@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseError, Pool, type PoolClient } from 'pg';
 import { AuthService, type Principal } from './auth.service';
 
-interface SessionState {
+export interface SessionState {
   sessionId: string;
   phase: string;
   currentRoundNumber: number;
@@ -40,10 +40,10 @@ export class SessionsService {
     let discard = false;
     try {
       await client.query('BEGIN');
-      const { sessionId, teamId } = await this.register(client, code, teamName, commandId);
+      const { sessionId, teamId, created } = await this.register(client, code, teamName, commandId);
       await client.query('COMMIT');
       const token = this.auth.issue({ role: 'STUDENT', sub: teamId, teamId, sessionId });
-      return { sessionId, teamId, token };
+      return { sessionId, teamId, token, created };
     } catch (error) {
       try {
         await client.query('ROLLBACK');
@@ -75,7 +75,7 @@ export class SessionsService {
     );
     if (previous) {
       if (previous.name !== name) throw new ConflictException();
-      return { sessionId, teamId: previous.id };
+      return { sessionId, teamId: previous.id, created: false };
     }
 
     const { rows: [team] } = await client.query<{ id: string }>(
@@ -96,7 +96,7 @@ export class SessionsService {
       'INSERT INTO leaderboard_projections(session_id,team_id,team_name) VALUES ($1,$2,$3)',
       [sessionId, teamId, name],
     );
-    return { sessionId, teamId };
+    return { sessionId, teamId, created: true };
   }
 
   async state(sessionId: string, user: Principal): Promise<SessionState> {

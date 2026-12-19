@@ -26,13 +26,18 @@ export class AuthService {
   }
 
   authenticate(token: string): Principal {
+    return this.verifyToken(token).user;
+  }
+
+  verifyToken(token: string): { user: Principal; expiresAt: number } {
     try {
       const claims = this.jwt.verify<Record<string, unknown>>(token);
       const { sub, role, sessionId, teamId, exp } = claims;
       if (typeof sub === 'string' && isUUID(sub) && typeof exp === 'number') {
-        if (role === 'TEACHER') return { role, sub };
+        const expiresAt = exp * 1000;
+        if (role === 'TEACHER') return { user: { role, sub }, expiresAt };
         if (role === 'STUDENT' && teamId === sub && typeof sessionId === 'string' && isUUID(sessionId)) {
-          return { role, sub, teamId, sessionId };
+          return { user: { role, sub, teamId, sessionId }, expiresAt };
         }
       }
     } catch {
