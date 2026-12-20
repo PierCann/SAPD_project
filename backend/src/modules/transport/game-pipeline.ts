@@ -9,10 +9,10 @@ import { Game } from '../game-engine/game';
 import type { GameEvent } from '../game-engine/events';
 import { SessionQueue } from '../game-engine/session-queue';
 import { AuthService, type Principal } from '../sessions/auth.service';
-import { SessionsService, type SessionState } from '../sessions/sessions.service';
+import { SessionsService, type PreviousCommand, type TeamRow } from '../sessions/sessions.service';
 import { RoundSource } from './round-source';
 import type { Ack, Message } from './game-messages';
-import { progress, ranking, SessionRoomObserver, TeacherRoomObserver, type TeamRow } from './room-observers';
+import { progress, ranking, SessionRoomObserver, TeacherRoomObserver } from './room-observers';
 
 type Write = Exclude<Message, { name: 'session:sync' }>;
 
@@ -20,6 +20,17 @@ type Write = Exclude<Message, { name: 'session:sync' }>;
 export class GamePipeline {
   private readonly queue = new SessionQueue();
   private io!: Server;
+  private readonly activeTeams = new Map<string, { sequence: number; rows: TeamRow[] }>();
+
+  private remember(sessionId: string, sequence: number, rows: TeamRow[]) {
+    // Limit memory even if the teacher leaves without ending the round.
+    this.activeTeams.delete(sessionId);
+    if (this.activeTeams.size >= 64) {
+      const oldest = this.activeTeams.keys().next();
+      if (!oldest.done) this.activeTeams.delete(oldest.value);
+    }
+    this.activeTeams.set(sessionId, { sequence, rows });
+  }
 
   constructor(private readonly pool: Pool, private readonly sessions: SessionsService,
     private readonly auth: AuthService, private readonly source: RoundSource,
@@ -27,20 +38,12 @@ export class GamePipeline {
 
   bind(io: Server) { this.io = io; }
 
-  private async teams(state: SessionState) {
-    const { rows } = await this.pool.query<TeamRow>(
-      `SELECT l.team_id AS "teamId", l.team_name AS "teamName", l.score,
-         l.correct_streak AS "correctStreak", l.last_round_delta AS "lastRoundDelta",
-         a.team_id IS NOT NULL AS answered, coalesce(a.is_correct,false) AS correct
-       FROM leaderboard_projections l LEFT JOIN round_answer_projections a
-       ON a.session_id=l.session_id AND a.team_id=l.team_id AND a.round_number=$2
-       WHERE l.session_id=$1 ORDER BY l.score DESC,l.team_id`, [state.sessionId, state.currentRoundNumber]);
-    return rows;
-  }
-
   private async publish(game: Game, events: readonly GameEvent[], user: Principal) {
     const state = await this.sessions.state(game.sessionId, user);
-    const teams = await this.teams(state);
+    const teams = await this.sessions.teams(state);
+    if (events[0]?.type === 'RoundStarted' && state.phase === 'ACTIVE') {
+      this.remember(game.sessionId, state.lastSequenceNumber, teams);
+    }
     game.addObserver(new SessionRoomObserver(this.io, state, teams, this.source));
     game.addObserver(new TeacherRoomObserver(this.io, teams));
     for (const event of events) game.notifyAll(event);
@@ -61,17 +64,8 @@ export class GamePipeline {
     });
   }
 
-  private async previous(message: Write, user: Principal) {
-    const { sessionId, commandId } = message.body;
-    const { rows: [row] } = await this.pool.query<{
-      type: string; actor: string; role: string; session: string;
-      payload: { roundNumber: number; answerId?: string }; last: number; finished: boolean;
-    }>(
-      `SELECT e.event_type AS type,e.actor_id AS actor,e.actor_role AS role,e.session_id AS session,
-         e.payload,coalesce(max(c.sequence_number),e.sequence_number) AS last,
-         coalesce(bool_or(c.event_type='SessionFinished'),false) AS finished
-       FROM domain_events e LEFT JOIN domain_events c ON c.parent_command_id=e.command_id
-       WHERE e.command_id=$1 GROUP BY e.id`, [commandId]);
+  private previous(message: Write, user: Principal, row: PreviousCommand | null) {
+    const { sessionId } = message.body;
     if (!row) return;
     const matches = message.name === 'command:start_round' ? row.type === 'RoundStarted'
       : message.name === 'command:end_round' ? row.type === 'RoundEnded' &&
@@ -88,9 +82,9 @@ export class GamePipeline {
     const { sessionId } = message.body;
     return this.queue.run(sessionId, async () => {
       const user = this.auth.authenticate(token);
-      const state = await this.sessions.state(sessionId, user);
       if (message.name === 'session:sync') {
-        const teams = await this.teams(state);
+        const state = await this.sessions.state(sessionId, user);
+        const teams = await this.sessions.teams(state);
         const active = state.phase === 'ACTIVE';
         const closed = state.phase === 'ROUND_ENDED' || state.phase === 'SESSION_FINISHED';
         return ack({ ok: true, state: {
@@ -106,10 +100,15 @@ export class GamePipeline {
       this.auth.requireRole(user, message.name === 'command:submit_answer' ? 'STUDENT' : 'TEACHER');
       const { commandId } = message.body;
       const success = (lastSequenceNumber: number) => ack({ ok: true, commandId, lastSequenceNumber });
-      const previous = await this.previous(message, user);
+      const { state, previous: retry } = await this.sessions.commandState(sessionId, user, commandId);
+      const previous = this.previous(message, user, retry);
       if (previous !== undefined) return success(previous);
 
-      const teams = await this.teams(state);
+      // Only answers use this view. Closing the round always loads the sorted SQL ranking.
+      const cached = this.activeTeams.get(sessionId);
+      if (cached && cached.sequence !== state.lastSequenceNumber) this.activeTeams.delete(sessionId);
+      const teams = message.name === 'command:submit_answer' && state.phase === 'ACTIVE' &&
+        cached?.sequence === state.lastSequenceNumber ? cached.rows : await this.sessions.teams(state);
       const game = Game.restore(sessionId, state, teams, this.source.challenge, () => this.source.now());
       const command = message.name === 'command:start_round'
         ? new StartRoundCommand(message.body, this.source.challenge, this.source.durationMs)
@@ -149,13 +148,27 @@ export class GamePipeline {
         firstSequenceNumber: state.lastSequenceNumber + 1, events: decision.events, projections, snapshot,
       });
       if (result.status === 'duplicate') {
-        const original = await this.previous(message, user);
+        const current = await this.sessions.commandState(sessionId, user, commandId);
+        const original = this.previous(message, user, current.previous);
         if (original === undefined) throw new DomainError('COMMAND_CONFLICT', 'Missing original');
         return success(original);
       }
       decision.apply();
-      success(last);
-      await this.publish(game, decision.events, user);
+      if (first.type === 'AnswerSubmitted' && second?.type === 'ScoreUpdated') {
+        const { delta, correctStreak } = second.payload;
+        const updated = teams.map(team => team.teamId === user.sub ? {
+          ...team, answered: true, correct: first.payload.isCorrect, correctStreak,
+          score: team.score + delta, lastRoundDelta: delta,
+        } : team);
+        this.remember(sessionId, last, updated);
+        success(last);
+        game.addObserver(new TeacherRoomObserver(this.io, updated));
+        for (const event of decision.events) game.notifyAll(event);
+      } else {
+        this.activeTeams.delete(sessionId);
+        success(last);
+        await this.publish(game, decision.events, user);
+      }
     });
   }
 }

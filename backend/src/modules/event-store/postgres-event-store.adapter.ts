@@ -21,6 +21,48 @@ export class PostgresEventStoreAdapter implements EventStorePort {
     if (snapshot && (snapshot.sessionId !== sessionId || snapshot.sequenceNumber !== last)) {
       throw new DomainError('INVALID_SNAPSHOT', 'Snapshot must match the end of the batch');
     }
+    const [answer, score, state] = request.projections ?? [];
+    if (!snapshot && request.events.length === 2 && request.events[0].type === 'AnswerSubmitted' &&
+        request.events[1].type === 'ScoreUpdated' && request.projections?.length === 3 &&
+        answer?.kind === 'answer' && score?.kind === 'score' && state?.kind === 'session' &&
+        answer.teamId === actorId && score.teamId === actorId) {
+      // One implicit PostgreSQL transaction per command. pg resolves after ReadyForQuery.
+      try {
+        const { rows } = await this.pool.query<StoredEvent>({
+          name: 'append-answer',
+          text: `WITH events AS (
+            INSERT INTO domain_events
+              (session_id, sequence_number, command_id, parent_command_id, event_type, payload, actor_role, actor_id)
+            VALUES ($1,$2,$3,NULL,'AnswerSubmitted',$4,$5,$6),
+                   ($1,$2::int+1,NULL,$3,'ScoreUpdated',$7,$5,$6)
+            RETURNING ${columns}
+          ), answer AS (
+            INSERT INTO round_answer_projections
+              (session_id, round_number, team_id, command_id, is_correct, points_earned)
+            SELECT $1,$8,$6,$3,$9,$10 FROM events WHERE type='AnswerSubmitted'
+          ), score AS (
+            INSERT INTO leaderboard_projections
+              (session_id, team_id, team_name, score, correct_streak, last_round_delta)
+            VALUES ($1,$6,$11,$12,$13,$12)
+            ON CONFLICT (session_id, team_id) DO UPDATE SET team_name=$11,
+              score=leaderboard_projections.score+$12, correct_streak=$13, last_round_delta=$12, updated_at=now()
+          ), state AS (
+            INSERT INTO session_projections
+              (session_id, phase, current_round_number, last_sequence_number, expires_at, team_count)
+            VALUES ($1,$14,$15,$2::int+1,$16,$17)
+            ON CONFLICT (session_id) DO UPDATE SET phase=$14, current_round_number=$15,
+              last_sequence_number=$2::int+1, expires_at=$16, team_count=$17, updated_at=now()
+          ) SELECT * FROM events ORDER BY "sequenceNumber"`,
+          values: [sessionId, firstSequenceNumber, commandId, request.events[0].payload, actorRole,
+            actorId, request.events[1].payload, answer.roundNumber, answer.isCorrect, answer.pointsEarned,
+            score.teamName, score.delta, score.correctStreak, state.phase, state.currentRoundNumber,
+            state.expiresAt, state.teamCount],
+        });
+        return { status: 'committed', events: rows };
+      } catch (error) {
+        return this.resolveConflict(this.pool, request, error);
+      }
+    }
     const client = await this.pool.connect();
     let discard = false;
     try {
@@ -49,21 +91,26 @@ export class PostgresEventStoreAdapter implements EventStorePort {
         discard = true;
         throw error;
       }
-      if (!(error instanceof DatabaseError) || error.code !== '23505' ||
-          error.table !== 'domain_events') throw error;
-
-      // A retry can violate both keys. Check ownership before returning committed data.
-      const { rows } = await client.query<StoredEvent>(
-        `SELECT ${columns} FROM domain_events WHERE session_id=$1
-           AND (command_id=$2 OR parent_command_id=$2) AND actor_role=$3 AND actor_id=$4
-         ORDER BY sequence_number`, [sessionId, commandId, actorRole, actorId],
-      );
-      if (rows.length) return { status: 'duplicate', events: rows };
-      if (error.constraint === 'events_sequence_key') throw new SequenceConflictError();
-      throw new DomainError('COMMAND_CONFLICT', 'Command identifier already in use');
+      return await this.resolveConflict(client, request, error);
     } finally {
       client.release(discard);
     }
+  }
+
+  private async resolveConflict(client: Pool | PoolClient, request: AppendRequest, error: unknown): Promise<AppendResult> {
+    const { sessionId, commandId, actorRole, actorId } = request;
+    if (!(error instanceof DatabaseError) || error.code !== '23505' ||
+        error.table !== 'domain_events') throw error;
+
+    // A retry can violate both keys. Check ownership before returning committed data.
+    const { rows } = await client.query<StoredEvent>(
+      `SELECT ${columns} FROM domain_events WHERE session_id=$1
+         AND (command_id=$2 OR parent_command_id=$2) AND actor_role=$3 AND actor_id=$4
+       ORDER BY sequence_number`, [sessionId, commandId, actorRole, actorId],
+    );
+    if (rows.length) return { status: 'duplicate', events: rows };
+    if (error.constraint === 'events_sequence_key') throw new SequenceConflictError();
+    throw new DomainError('COMMAND_CONFLICT', 'Command identifier already in use');
   }
 
   private async project(client: PoolClient, session: string, command: string, last: number, op: ProjectionUpdate) {

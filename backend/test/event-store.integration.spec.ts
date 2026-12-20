@@ -78,6 +78,23 @@ it('returns the original batch on concurrent retries and applies points once', a
     .rejects.toMatchObject({ code: 'COMMAND_CONFLICT' });
 });
 
+it('commits the answer statement once and rolls back a different command for the same team', async () => {
+  const request = batch();
+  const [state, score, answer] = request.projections!;
+  const write = { ...request, projections: [answer, score, state] };
+  const results = await Promise.all([store.append(write), store.append(write)]);
+  expect(results.map(r => r.status).sort()).toEqual(['committed', 'duplicate']);
+  expect(results[0].events).toEqual(results[1].events);
+  expect(results[0].events.map(e => e.sequenceNumber)).toEqual([1, 2]);
+  await expect(store.append({ ...write, commandId: randomUUID(), firstSequenceNumber: 3 }))
+    .rejects.toMatchObject({ code: '23505', table: 'round_answer_projections' });
+  expect(await store.readEvents(sessionId)).toEqual(results[0].events);
+  const { rows } = await pool.query(
+    `SELECT last_sequence_number, score FROM session_projections
+      JOIN leaderboard_projections USING(session_id) WHERE session_id=$1`, [sessionId]);
+  expect(rows).toEqual([{ last_sequence_number: 2, score: 100 }]);
+});
+
 it('rejects a conflicting sequence and keeps the original events', async () => {
   const original = await store.append(batch());
   await expect(store.append(batch(2))).rejects.toBeInstanceOf(SequenceConflictError);

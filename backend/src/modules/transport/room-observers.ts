@@ -1,17 +1,7 @@
 import type { Server } from 'socket.io';
 import type { GameEvent, GameObserver } from '../game-engine/events';
-import type { SessionState } from '../sessions/sessions.service';
+import type { SessionState, TeamRow } from '../sessions/sessions.service';
 import type { RoundSource } from './round-source';
-
-export interface TeamRow {
-  teamId: string;
-  teamName: string;
-  score: number;
-  lastRoundDelta: number;
-  correctStreak: number;
-  answered: boolean;
-  correct: boolean;
-}
 
 export function ranking(teams: readonly TeamRow[]) {
   return teams.map(({ teamId, teamName, score, lastRoundDelta }) =>

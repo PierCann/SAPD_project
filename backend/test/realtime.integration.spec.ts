@@ -205,6 +205,31 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   expect(JSON.stringify(history)).not.toContain(joinId);
 });
 
+it('reloads active teams when a committed answer advances the database outside the local FIFO', async () => {
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const { token, teamId } = await join(code);
+  const student = await connect(sessionId, token);
+  await send(owner, 'command:start_round', identity(sessionId));
+  await sync(owner, sessionId); // Wait for the round-start broadcast and cache population.
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  await store.append({
+    ...identity(sessionId), actorRole: 'STUDENT', actorId: teamId, firstSequenceNumber: 3,
+    events: [
+      { type: 'AnswerSubmitted', payload: { teamId, roundNumber: 1, answerId: 'a', isCorrect: true } },
+      { type: 'ScoreUpdated', payload: { teamId, roundNumber: 1, delta: 100, correctStreak: 1 } },
+    ],
+    projections: [
+      { kind: 'answer', teamId, roundNumber: 1, isCorrect: true, pointsEarned: 100 },
+      { kind: 'score', teamId, teamName: 'Blue', delta: 100, correctStreak: 1 },
+      { kind: 'session', phase: 'ACTIVE', currentRoundNumber: 1, teamCount: 1, expiresAt: new Date(now + 30000) },
+    ],
+  });
+  const result = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber: 1, answerId: 'a' });
+  expect(result).toEqual({ ok: false, error: 'ALREADY_ANSWERED' });
+  expect(await store.readEvents(sessionId)).toHaveLength(4);
+});
+
 it('blocks role and team spoofing and accepts only one answer per team across distinct commands', async () => {
   const { sessionId, code } = await room();
   const owner = await connect(sessionId, teacher);

@@ -36,3 +36,12 @@ k6 sullo stesso host Docker (orologio comune, risoluzione 1 ms). Il test
 diretto esclude il proxy. sync.cjs attraversa Nginx con socket.io-client e
 verifica una lobby dopo 66 s senza traffico applicativo. audit.cjs controlla
 i log del backend QA senza stamparli.
+
+Per il dettaglio dei tempi interni usare `docker compose logs backend | Select-String QA_TIMES`.
+La sonda scrive una riga ogni 245 risposte, con coppie [media, P95] in ms.
+Partire da un backend QA appena avviato per evitare campioni di run interrotte.
+Il campo lock comprende il tempo tra ingresso e uscita dalla FIFO, esclusa
+l'attesa. afterDecision va dal termine di Game.decide all'inizio dell'ACK
+e include atomicWrite, ossia l'intera istruzione SQL con commit implicito.
+I tempi delle query includono il round-trip del driver. Le misure sovrapposte
+e i percentili non sono additivi.

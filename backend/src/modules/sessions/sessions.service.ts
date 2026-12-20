@@ -14,6 +14,36 @@ export interface SessionState {
   expiresAt: Date | null;
 }
 
+export interface TeamRow {
+  teamId: string;
+  teamName: string;
+  score: number;
+  lastRoundDelta: number;
+  correctStreak: number;
+  answered: boolean;
+  correct: boolean;
+}
+
+export interface PreviousCommand {
+  type: string; actor: string; role: string; session: string;
+  payload: { roundNumber: number; answerId?: string }; last: number; finished: boolean;
+}
+
+const stateSql = `SELECT s.id AS "sessionId", p.phase, p.current_round_number AS "currentRoundNumber",
+     p.last_sequence_number AS "lastSequenceNumber", p.team_count AS "teamCount",
+     p.expires_at AS "expiresAt",
+     (s.teacher_id=$2 OR (s.id=$3 AND EXISTS (
+        SELECT 1 FROM teams WHERE session_id=s.id AND id=$4
+     ))) IS TRUE AS allowed
+  FROM sessions s JOIN session_projections p ON s.id=p.session_id WHERE s.id=$1`;
+
+const teamsSql = `SELECT l.team_id AS "teamId", l.team_name AS "teamName", l.score,
+    l.correct_streak AS "correctStreak", l.last_round_delta AS "lastRoundDelta",
+    a.team_id IS NOT NULL AS answered, coalesce(a.is_correct,false) AS correct
+  FROM leaderboard_projections l LEFT JOIN round_answer_projections a
+  ON a.session_id=l.session_id AND a.team_id=l.team_id AND a.round_number=$2
+  WHERE l.session_id=$1 ORDER BY l.score DESC,l.team_id`;
+
 @Injectable()
 export class SessionsService {
   constructor(private readonly pool: Pool, private readonly auth: AuthService) {}
@@ -99,21 +129,46 @@ export class SessionsService {
     return { sessionId, teamId, created: true };
   }
 
-  async state(sessionId: string, user: Principal): Promise<SessionState> {
-    const { rows: [row] } = await this.pool.query<SessionState & { allowed: boolean }>(
-      `SELECT s.id AS "sessionId", p.phase, p.current_round_number AS "currentRoundNumber",
-          p.last_sequence_number AS "lastSequenceNumber", p.team_count AS "teamCount",
-          p.expires_at AS "expiresAt",
-          (s.teacher_id=$2 OR (s.id=$3 AND EXISTS (
-             SELECT 1 FROM teams WHERE session_id=s.id AND id=$4
-          ))) IS TRUE AS allowed
-       FROM sessions s JOIN session_projections p ON s.id=p.session_id WHERE s.id=$1`,
-      [sessionId, user.role === 'TEACHER' ? user.sub : null,
-        user.role === 'STUDENT' ? user.sessionId : null, user.role === 'STUDENT' ? user.teamId : null],
-    );
+  private parameters(sessionId: string, user: Principal) {
+    return [sessionId, user.role === 'TEACHER' ? user.sub : null,
+      user.role === 'STUDENT' ? user.sessionId : null, user.role === 'STUDENT' ? user.teamId : null];
+  }
+
+  private authorized<T extends SessionState & { allowed: boolean }>(row: T | undefined) {
     if (!row) throw new NotFoundException();
     const { allowed, ...state } = row;
     if (!allowed) throw new ForbiddenException();
     return state;
+  }
+
+  async state(sessionId: string, user: Principal): Promise<SessionState> {
+    const { rows } = await this.pool.query<SessionState & { allowed: boolean }>(
+      stateSql, this.parameters(sessionId, user));
+    return this.authorized(rows[0]);
+  }
+
+  async teams(state: SessionState) {
+    const { rows } = await this.pool.query<TeamRow>(teamsSql, [state.sessionId, state.currentRoundNumber]);
+    return rows;
+  }
+
+  // Check ownership, revision and retry identity even when team projections are cached.
+  async commandState(sessionId: string, user: Principal, commandId: string) {
+    const { rows } = await this.pool.query<SessionState & {
+      allowed: boolean; previous: PreviousCommand | null;
+    }>({
+      name: 'command-state',
+      text: `SELECT s.*, row_to_json(retry) AS previous
+        FROM (${stateSql}) s LEFT JOIN (
+          SELECT e.event_type AS type,e.actor_id AS actor,e.actor_role AS role,e.session_id AS session,
+            e.payload,coalesce(max(c.sequence_number),e.sequence_number) AS last,
+            coalesce(bool_or(c.event_type='SessionFinished'),false) AS finished
+          FROM domain_events e LEFT JOIN domain_events c ON c.parent_command_id=e.command_id
+          WHERE e.command_id=$5 GROUP BY e.id
+        ) retry ON true`,
+      values: [...this.parameters(sessionId, user), commandId],
+    });
+    const { previous, ...state } = this.authorized(rows[0]);
+    return { state, previous };
   }
 }
