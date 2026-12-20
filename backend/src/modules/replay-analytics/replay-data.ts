@@ -1,18 +1,35 @@
 import type { EventStorePort } from '../event-store/event-store.port';
-import type { JsonObject } from '../event-store/game-memento';
+import { ReplayIterator } from './replay-iterator';
 
-export interface ReplaySnapshot {
-  roundNumber: number;
-  sequenceNumber: number;
-  state: JsonObject;
-}
+export class ReplayQueryHandler {
+  constructor(private readonly store: Pick<EventStorePort, 'readEvents' | 'readSnapshots'>) {}
 
-// Bound both sources to the same committed group, even if a command arrives mid-read.
-export async function replayData(store: Pick<EventStorePort, 'readEvents'>,
-  sessionId: string, lastSequenceNumber: number, snapshots: ReplaySnapshot[]) {
-  const stream = await store.readEvents(sessionId);
-  // In particular, a TeamJoined commandId authorizes an M3 retry and must stay private.
-  const events = stream.filter(event => event.sequenceNumber <= lastSequenceNumber)
-    .map(({ sequenceNumber, type, payload, occurredAt }) => ({ sequenceNumber, type, payload, occurredAt }));
-  return { sessionId, events, snapshots };
+  async execute(sessionId: string, lastSequenceNumber: number) {
+    // Both reads share the committed projection boundary even during live play.
+    const [stream, snapshots] = await Promise.all([
+      this.store.readEvents(sessionId),
+      this.store.readSnapshots(sessionId, lastSequenceNumber),
+    ]);
+    const facts = stream.filter(event => event.sequenceNumber <= lastSequenceNumber);
+    if (facts.length !== lastSequenceNumber) throw new Error('Incomplete replay');
+    const state = new ReplayIterator(sessionId, facts, snapshots).seek(lastSequenceNumber);
+    const rounds: { roundNumber: number; submitted: number; correct: number }[] = [];
+    for (const { type, payload } of facts) {
+      if (type === 'RoundStarted' && typeof payload.roundNumber === 'number') {
+        rounds.push({ roundNumber: payload.roundNumber, submitted: 0, correct: 0 });
+      } else if (type === 'AnswerSubmitted') {
+        const round = rounds.at(-1);
+        if (!round || round.roundNumber !== payload.roundNumber) throw new Error('Invalid answer round');
+        round.submitted++;
+        if (payload.isCorrect === true) round.correct++;
+      }
+    }
+    // Never return command keys (including join retries) or actor metadata.
+    return {
+      sessionId,
+      events: facts.map(({ sequenceNumber, type, payload, occurredAt }) => ({ sequenceNumber, type, payload, occurredAt })),
+      snapshots: snapshots.map(({ roundNumber, sequenceNumber, state }) => ({ roundNumber, sequenceNumber, state })),
+      statistics: { teamCount: state.leaderboard.length, rounds },
+    };
+  }
 }

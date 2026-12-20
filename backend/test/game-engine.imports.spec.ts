@@ -1,13 +1,21 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
-it('keeps transport and PostgreSQL out of the entire game engine', () => {
-  const root = 'src/modules/game-engine';
+it.each(['game-engine', 'replay-analytics'])('keeps infrastructure out of %s', moduleName => {
+  const root = 'src/modules/' + moduleName;
+  function forbidden(path: string) {
+    if (moduleName === 'game-engine') return /^(?:@nestjs\/websockets|socket\.io|pg)(?:\/|$)/.test(path);
+    if (!path.startsWith('.')) return true;
+    const target = relative('src', resolve(entryDir, path)).split(sep).join('/');
+    return !/^(?:modules\/(?:replay-analytics|game-engine)\/|modules\/event-store\/(?:event-store\.port|game-memento)$|shared\/domain$)/.test(target);
+  }
+  let entryDir: string;
   const violations: string[] = [];
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
+    entryDir = entry.parentPath;
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
     function inspect(node: ts.Node) {
       let specifier: ts.Node | undefined;
@@ -22,7 +30,7 @@ it('keeps transport and PostgreSQL out of the entire game engine', () => {
         specifier = node.arguments[0];
       }
       if (specifier && (!ts.isStringLiteralLike(specifier) ||
-          /^(?:@nestjs\/websockets|socket\.io|pg)(?:\/|$)/.test(specifier.text))) {
+          forbidden(specifier.text))) {
         violations.push(file + ' -> ' + specifier.getText(source));
       }
       ts.forEachChild(node, inspect);

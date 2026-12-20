@@ -43,6 +43,7 @@ export class SequenceConflictError extends DomainError {
 }
 
 export interface EventStorePort {
+  readSnapshots(sessionId: string, through: number): Promise<GameMemento[]>;
   append(request: AppendRequest): Promise<AppendResult>;
   readEvents(sessionId: string, afterSequenceNumber?: number): Promise<StoredEvent[]>;
   saveSnapshot(snapshot: GameMemento): Promise<void>;

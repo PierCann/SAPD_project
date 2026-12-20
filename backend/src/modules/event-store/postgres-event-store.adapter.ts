@@ -111,6 +111,15 @@ export class PostgresEventStoreAdapter implements EventStorePort {
     }
   }
 
+  async readSnapshots(sessionId: string, through: number) {
+    const { rows } = await this.pool.query<{
+      round_number: number; sequence_number: number; state_snapshot: JsonObject;
+    }>(
+      `SELECT round_number, sequence_number, state_snapshot FROM round_snapshots
+       WHERE session_id=$1 AND sequence_number<=$2 ORDER BY sequence_number`, [sessionId, through]);
+    return rows.map(row => new GameMemento(sessionId, row.round_number, row.sequence_number, row.state_snapshot));
+  }
+
   async readEvents(sessionId: string, afterSequenceNumber = 0) {
     const { rows } = await this.pool.query<StoredEvent>(
       `SELECT ${columns} FROM domain_events WHERE session_id=$1 AND sequence_number>$2

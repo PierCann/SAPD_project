@@ -1,3 +1,5 @@
+import { ReplayQueryHandler } from './modules/replay-analytics/replay-data';
+import { EVENT_STORE, type EventStorePort } from './modules/event-store/event-store.port';
 import { DynamicModule, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { JwtModule } from '@nestjs/jwt';
@@ -17,7 +19,10 @@ export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `
 
 @Module({
   controllers: [HealthController, SessionsController, ReplayController],
-  providers: [AuthService, SessionsService, GamePipeline, GameGateway, RoundSource],
+  providers: [AuthService, SessionsService, GamePipeline, GameGateway, RoundSource, {
+    provide: ReplayQueryHandler, inject: [EVENT_STORE],
+    useFactory: (store: EventStorePort) => new ReplayQueryHandler(store),
+  }],
 })
 export class AppModule {
   static register(config: AppConfig): DynamicModule {

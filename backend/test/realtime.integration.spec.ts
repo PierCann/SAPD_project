@@ -1,3 +1,5 @@
+import { EVENT_STORE, type EventStorePort } from '../src/modules/event-store/event-store.port';
+import { ReplayIterator } from '../src/modules/replay-analytics/replay-iterator';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -88,9 +90,53 @@ it('rejects missing, invalid, expired or cross-session credentials and unauthori
   }
   await expect(connect(other.sessionId, student.token)).rejects.toThrow('UNAUTHORIZED');
   await api().get('/api/sessions/' + sessionId + '/replay').expect(401);
+  await replay(sessionId, 'invalid').expect(401);
+  await replay(sessionId, expired).expect(401);
   await replay(sessionId, student.token).expect(403);
   await replay(sessionId, outsider).expect(403);
   await replay(randomUUID(), teacher).expect(404);
+});
+
+it('reconstructs two live rounds from zero and from persisted checkpoints', async () => {
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const student = await connect(sessionId, (await join(code)).token);
+  for (const roundNumber of [1, 2]) {
+    expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true });
+    expect(await send(student, 'command:submit_answer', {
+      ...identity(sessionId), roundNumber, answerId: 'a',
+    })).toMatchObject({ ok: true });
+    expect(await send(owner, 'command:end_round', {
+      ...identity(sessionId), roundNumber, final: roundNumber === 2,
+    })).toMatchObject({ ok: true });
+  }
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  const events = await store.readEvents(sessionId);
+  const snapshots = await store.readSnapshots(sessionId, events.length);
+  expect(snapshots.map(s => s.sequenceNumber)).toEqual([5, 10]);
+  const { rows: [live] } = await pool.query(
+    `SELECT phase, current_round_number AS "currentRoundNumber", last_sequence_number AS "lastSequenceNumber",
+      expires_at AS "expiresAt" FROM session_projections WHERE session_id=$1`, [sessionId]);
+  const { rows: leaderboard } = await pool.query(
+    `SELECT team_id AS "teamId", team_name AS "teamName", score, last_round_delta AS "lastRoundDelta"
+     FROM leaderboard_projections WHERE session_id=$1 ORDER BY score DESC, team_id`, [sessionId]);
+  const expected = { ...live, leaderboard };
+  expect(await sync(owner, sessionId)).toMatchObject({ state: expected });
+  for (const checkpoints of [[], snapshots.slice(0, 1), snapshots]) {
+    const iterator = new ReplayIterator(sessionId, events, checkpoints);
+    for (let i = 0; i < 2; i++) {
+      iterator.seek(0);
+      expect(iterator.seek(events.length)).toEqual(expected);
+      expect(iterator.previous().phase).toBe('ROUND_ENDED');
+      expect(iterator.next()).toEqual(expected);
+    }
+  }
+  const history = (await replay(sessionId, teacher).expect(200)).body;
+  expect(history.statistics).toEqual({ teamCount: 1, rounds: [
+    { roundNumber: 1, submitted: 1, correct: 1 }, { roundNumber: 2, submitted: 1, correct: 1 },
+  ] });
+  expect(history.events).toHaveLength(10);
+  expect(history.snapshots[1].state.leaderboard).toEqual(leaderboard);
 });
 
 it('isolates rooms, commits concurrent retries once, ACKs before broadcast and restores sync', async () => {
