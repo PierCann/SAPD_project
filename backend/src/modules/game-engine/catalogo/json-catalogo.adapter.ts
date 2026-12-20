@@ -1,8 +1,3 @@
-// Percorso nel repo: backend/src/modules/game-engine/catalogo/json-catalogo.adapter.ts
-//
-// Adapter che implementa la porta leggendo le sfide dal file sfide.json.
-// Il file viene letto e validato UNA volta sola, all'avvio.
-
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Sfida } from '../../../shared/sfida';
