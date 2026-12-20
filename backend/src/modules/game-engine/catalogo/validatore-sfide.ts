@@ -1,9 +1,3 @@
-// Percorso nel repo: backend/src/modules/game-engine/catalogo/validatore-sfide.ts
-//
-// Controlla che il contenuto di sfide.json rispetti le regole.
-// Se c'è anche un solo errore, lancia un'eccezione con l'elenco completo:
-// meglio che l'app non parta, piuttosto che far giocare una domanda sbagliata.
-
 import { ID_OPZIONI, Sfida, TIPI_SFIDA } from '../../../shared/sfida';
 
 type Dato = Record<string, unknown>;
@@ -34,7 +28,6 @@ export function validaCatalogo(dati: unknown): Sfida[] {
       return;
     }
 
-    // id
     if (!testoValido(voce.id)) {
       errore('manca "id".');
     } else if (idVisti.has(voce.id)) {
@@ -43,7 +36,6 @@ export function validaCatalogo(dati: unknown): Sfida[] {
       idVisti.add(voce.id);
     }
 
-    // campi semplici
     if (!Number.isInteger(voce.versione) || (voce.versione as number) < 1) {
       errore('"versione" deve essere un intero >= 1.');
     }
@@ -57,7 +49,6 @@ export function validaCatalogo(dati: unknown): Sfida[] {
     if (!testoValido(voce.testo)) errore('manca "testo".');
     if (!testoValido(voce.spiegazione)) errore('manca "spiegazione".');
 
-    // codice (facoltativo, ma se c'è deve essere completo)
     if (voce.codice !== undefined) {
       if (
         !èOggetto(voce.codice) ||
@@ -71,7 +62,6 @@ export function validaCatalogo(dati: unknown): Sfida[] {
       if (voce.codice === undefined) errore(`il tipo ${voce.tipo} richiede il campo "codice".`);
     }
 
-    // opzioni: esattamente 4, id A-B-C-D distinti, testi non vuoti e non duplicati
     const opzioni = voce.opzioni;
     if (!Array.isArray(opzioni) || opzioni.length !== 4) {
       errore('"opzioni" deve contenere esattamente 4 elementi.');
@@ -97,7 +87,6 @@ export function validaCatalogo(dati: unknown): Sfida[] {
         errore('gli id delle opzioni devono essere esattamente A, B, C, D (uno ciascuno).');
       }
 
-      // la risposta corretta deve corrispondere a una delle opzioni
       if (!idOpzioni.includes(voce.rispostaCorrettaId)) {
         errore('"rispostaCorrettaId" non corrisponde a nessuna opzione.');
       }
