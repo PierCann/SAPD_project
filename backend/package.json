@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "db:seed": "node db/seed.js",
     "build": "nest build && node -e \"require('node:fs').cpSync('db','dist/db',{recursive:true})\"",
     "db:migrate": "node -e \"require(require('node:fs').existsSync('db/migrate.js')?'./db/migrate.js':'./dist/db/migrate.js')\"",
     "start": "node dist/main.js",
@@ -12,7 +13,11 @@
   "dependencies": {
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11",
+    "@nestjs/platform-socket.io": "^11.2.14",
+    "@nestjs/websockets": "^11.2.14",
+    "argon2": "^0.45.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.0",
     "nestjs-pino": "^4",
@@ -20,7 +25,8 @@
     "pino": "^10",
     "pino-http": "^11",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7"
+    "rxjs": "^7",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "@nestjs/cli": "^11",
@@ -30,6 +36,7 @@
     "@types/pg": "^8",
     "@types/supertest": "^6",
     "jest": "^30",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7",
     "ts-jest": "^29.4",
     "typescript": "~5.9.3"
@@ -37,6 +44,8 @@
   "jest": {
     "preset": "ts-jest",
     "testEnvironment": "node",
-    "roots": ["<rootDir>/test"]
+    "roots": [
+      "<rootDir>/test"
+    ]
   }
 }

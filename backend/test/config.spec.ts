@@ -22,7 +22,13 @@ it('accepts Docker configuration without local credentials', () => {
   })).toMatchObject({ databaseUrl, port: 4000, logLevel: 'warn' });
 });
 
+it('rejects short production keys and accepts a custom expiry in seconds', () => {
+  expect(() => validateConfig({ ...local, NODE_ENV: 'production' })).toThrow('JWT_SECRET');
+  expect(validateConfig({ ...local, JWT_EXPIRES_IN: '120' }).jwtExpiresIn).toBe(120);
+});
+
 it.each([
+  ['JWT_EXPIRES_IN', '0'], ['JWT_EXPIRES_IN', '1h'], ['JWT_EXPIRES_IN', '86401'],
   ['JWT_SECRET', ' '], ['PORT', '0'], ['PORT', '3.2'], ['POSTGRES_PORT', '65536'],
   ['LOG_LEVEL', 'unknown'], ['DATABASE_URL', 'https://example.org'], ['POSTGRES_PASSWORD', ''],
 ])('rejects invalid %s', (key, value) => {

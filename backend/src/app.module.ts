@@ -1,5 +1,15 @@
+import { ReplayQueryHandler } from './modules/replay-analytics/replay-data';
+import { EVENT_STORE, type EventStorePort } from './modules/event-store/event-store.port';
 import { DynamicModule, Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { JwtModule } from '@nestjs/jwt';
+import { AuthService } from './modules/sessions/auth.service';
+import { SessionsService } from './modules/sessions/sessions.service';
+import { SessionsController } from './modules/transport/sessions.controller';
+import { GameGateway } from './modules/transport/game.gateway';
+import { GamePipeline } from './modules/transport/game-pipeline';
+import { RoundSource } from './modules/transport/round-source';
+import { ReplayController } from './modules/transport/replay.controller';
 import { EventStoreModule } from './modules/event-store/event-store.module';
 import { AppConfig } from './config';
 import { HealthController } from './modules/transport/health.controller';
@@ -7,13 +17,24 @@ import { HealthController } from './modules/transport/health.controller';
 const sensitive = ['password', 'authorization', 'token', 'jwt', 'secret'];
 export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]);
 
-@Module({ controllers: [HealthController] })
+@Module({
+  controllers: [HealthController, SessionsController, ReplayController],
+  providers: [AuthService, SessionsService, GamePipeline, GameGateway, RoundSource, {
+    provide: ReplayQueryHandler, inject: [EVENT_STORE],
+    useFactory: (store: EventStorePort) => new ReplayQueryHandler(store),
+  }],
+})
 export class AppModule {
   static register(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
       imports: [
         EventStoreModule.register(config.databaseUrl),
+        JwtModule.register({
+          secret: config.jwtSecret,
+          signOptions: { algorithm: 'HS256', expiresIn: config.jwtExpiresIn },
+          verifyOptions: { algorithms: ['HS256'] },
+        }),
         LoggerModule.forRoot({
           pinoHttp: {
             level: config.logLevel,

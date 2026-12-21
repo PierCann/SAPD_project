@@ -12,7 +12,7 @@ const pool = { query: jest.fn(), end: jest.fn() };
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.register({
-      databaseUrl: 'postgres://localhost/test', jwtSecret: 'test', port: 3000, logLevel: 'silent',
+      databaseUrl: 'postgres://localhost/test', jwtSecret: 'test', jwtExpiresIn: 3600, port: 3000, logLevel: 'silent',
     })],
   }).overrideProvider(Pool).useValue(pool).compile();
   app = moduleRef.createNestApplication();

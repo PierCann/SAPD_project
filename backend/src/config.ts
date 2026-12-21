@@ -34,6 +34,14 @@ function databaseUrl(env: Environment): string {
 }
 
 export function validateConfig(env: Environment) {
+  const jwtSecret = required(env, 'JWT_SECRET');
+  if (env.NODE_ENV === 'production' && Buffer.byteLength(jwtSecret.trim()) < 32) {
+    throw new Error('Invalid JWT_SECRET');
+  }
+  const ttl = env.JWT_EXPIRES_IN ?? '3600';
+  if (!/^[1-9]\d*$/.test(ttl) || Number(ttl) > 86400) {
+    throw new Error('Invalid JWT_EXPIRES_IN');
+  }
   const logLevel = env.LOG_LEVEL ?? 'info';
   if (!['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'].includes(logLevel)) {
     throw new Error('Invalid LOG_LEVEL');
@@ -41,14 +49,15 @@ export function validateConfig(env: Environment) {
   return {
     port: port(env.PORT ?? '3000', 'PORT'),
     logLevel,
-    jwtSecret: required(env, 'JWT_SECRET'),
+    jwtSecret,
+    jwtExpiresIn: Number(ttl),
     databaseUrl: databaseUrl(env),
   };
 }
 
 export type AppConfig = ReturnType<typeof validateConfig>;
 
-function loadEnvironment(file: string): Environment {
+export function loadEnvironment(file = resolve(process.cwd(), '../.env')): Environment {
   if (process.env.NODE_ENV === 'production' || !existsSync(file)) return process.env;
   return { ...parseEnv(readFileSync(file, 'utf8')), ...process.env };
 }

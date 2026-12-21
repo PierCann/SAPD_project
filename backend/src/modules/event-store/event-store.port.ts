@@ -17,6 +17,7 @@ export interface StoredEvent extends DomainEvent, GameCommand, EventData {
 }
 
 export type ProjectionUpdate =
+  | { kind: 'phase'; phase: string; roundNumber: number }
   | { kind: 'session'; phase: string; currentRoundNumber: number; teamCount: number; expiresAt: Date | null }
   | { kind: 'score'; teamId: string; teamName: string; delta: number; correctStreak: number }
   | { kind: 'answer'; teamId: string; roundNumber: number; isCorrect: boolean; pointsEarned: number };
@@ -42,6 +43,7 @@ export class SequenceConflictError extends DomainError {
 }
 
 export interface EventStorePort {
+  readSnapshots(sessionId: string, through: number): Promise<GameMemento[]>;
   append(request: AppendRequest): Promise<AppendResult>;
   readEvents(sessionId: string, afterSequenceNumber?: number): Promise<StoredEvent[]>;
   saveSnapshot(snapshot: GameMemento): Promise<void>;
