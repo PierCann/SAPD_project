@@ -1,34 +1,20 @@
-import { createBrowserRouter, Outlet, RouterProvider } from 'react-router';
-import { DemoDataBanner } from './components/DemoDataBanner';
-import { HomePage } from './pages/HomePage';
-import { TeacherLobbyPage } from './pages/TeacherLobbyPage';
-import { StudentRoundPage } from './pages/StudentRoundPage';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { JoinPage } from './pages/JoinPage';
 import { LiveLeaderboardPage } from './pages/LiveLeaderboardPage';
 import { ReplayDebriefPage } from './pages/ReplayDebriefPage';
+import { StudentRoundPage } from './pages/StudentRoundPage';
+import { TeacherLobbyPage } from './pages/TeacherLobbyPage';
+import { TeacherLoginPage } from './pages/TeacherLoginPage';
 
-// Cornice comune: l'avviso sui dati di esempio compare sopra ogni schermata.
-function Layout() {
-  return (
-    <>
-      <DemoDataBanner />
-      <Outlet />
-    </>
-  );
-}
-
-// Le 4 schermate di docs/ARCHITECTURE.md §4.2.
-// TODO: scegliere la schermata in base al ruolo (TEACHER / STUDENT) e alla fase della partita.
+// Ingresso, accesso del docente e le 4 schermate di docs/ARCHITECTURE.md §4.2.
 const router = createBrowserRouter([
-  {
-    element: <Layout />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/docente/lobby', element: <TeacherLobbyPage /> },
-      { path: '/studente/round', element: <StudentRoundPage /> },
-      { path: '/classifica', element: <LiveLeaderboardPage /> },
-      { path: '/docente/replay', element: <ReplayDebriefPage /> },
-    ],
-  },
+  { path: '/', element: <JoinPage /> },
+  { path: '/studente/round', element: <StudentRoundPage /> },
+  { path: '/docente/accesso', element: <TeacherLoginPage /> },
+  { path: '/docente/lobby', element: <TeacherLobbyPage /> },
+  { path: '/classifica', element: <LiveLeaderboardPage /> },
+  { path: '/docente/replay', element: <ReplayDebriefPage /> },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);
 
 export function App() {

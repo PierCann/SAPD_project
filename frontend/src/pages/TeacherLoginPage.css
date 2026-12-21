@@ -1,0 +1,58 @@
+.login {
+  box-sizing: border-box;
+  max-inline-size: 28rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 10vh, 6rem) 1.25rem 2rem;
+}
+.login__title {
+  margin: 0;
+  font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.12;
+}
+.login__intro {
+  margin: .6rem 0 1.75rem;
+  color: var(--muted);
+}
+.login__notice {
+  margin: 0 0 1.25rem;
+  padding: .7rem .9rem;
+  border-radius: .5rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.login__form {
+  display: grid;
+  gap: 1rem;
+}
+.login__field {
+  display: grid;
+  gap: .3rem;
+  font-weight: 560;
+}
+.login__field input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: .5rem .75rem;
+  border: 1px solid #8a8475;
+  border-radius: .5rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 450;
+}
+.login__field input[aria-invalid] {
+  border-color: var(--danger);
+}
+.login__error {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 560;
+}
+.login__error:empty {
+  display: none;
+}
+.login .ts-button {
+  justify-self: start;
+}

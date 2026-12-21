@@ -1,5 +1,6 @@
 @import './assets/fonts/figtree.css';
 @import './components/ts-button.css';
+@import './game.css';
 
 :root {
   --paper: #f3eddf;
@@ -21,13 +22,6 @@ body {
   margin: 0;
 }
 
-/* Pagine semplici (inizio e segnaposto). */
-.page {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 2rem 1.5rem;
-}
-
 a {
   color: inherit;
 }
@@ -35,30 +29,6 @@ a {
 :where(a, button, select, input, summary):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
-}
-
-.backend-status {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 0.375rem;
-  border: 1px solid currentColor;
-}
-
-.backend-status--ok { color: var(--ok); }
-.backend-status--database-giu,
-.backend-status--irraggiungibile { color: var(--danger); }
-.backend-status--verifica { color: var(--muted); }
-
-.demo-banner {
-  padding: .55rem clamp(.875rem, 2.45vw, 2.5rem);
-  background: var(--ink);
-  color: var(--paper);
-  font-size: .9rem;
-  line-height: 1.4;
-  text-align: center;
-}
-.demo-banner strong {
-  font-weight: 650;
 }
 
 .visually-hidden {

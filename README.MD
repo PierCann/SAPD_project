@@ -4,7 +4,14 @@ Serious game web, multiplayer e in tempo reale, sui design pattern GoF. Progetto
 
 Documentazione: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/IDEE.md`](docs/IDEE.md).
 
-> **Dati di esempio.** Per il momento il frontend mostra solo dati statici di esempio: codice partita, squadre e impostazioni della lobby sono finti (`frontend/src/state/mockLobby.ts`) e non vengono salvati. Lo segnala anche l'avviso in cima a ogni pagina. Il backend gestisce già partite, round e domande del catalogo (REST e Socket.IO, `docs/ARCHITECTURE.md` §6), ma le schermate non sono ancora collegate.
+> **Stato.** Si gioca una partita completa con dati veri: ingresso delle squadre, round, classifica, fine partita e replay. Le impostazioni del round sono visibili ma bloccate, perché il backend non le riceve ancora, e il round va chiuso dal docente.
+
+## Come si gioca
+
+1. Il docente entra da `/docente/accesso`, crea la partita e proietta il codice.
+2. Le squadre aprono la pagina iniziale e inseriscono codice e nome. Dopo il primo round non può entrare nessun altro.
+3. Il docente avvia e chiude i round. Per l'ultimo usa "Termina la partita" mentre il round è aperto.
+4. `/classifica` è la classifica da proiettare, `/docente/replay` rivede la partita evento per evento.
 
 ## Struttura
 
@@ -42,5 +49,14 @@ Requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
    ```
 
    In sviluppo Vite inoltra `/api` e `/socket.io` al backend sulla porta 3000, come fa nginx in Docker.
+
+4. **Docente di prova**: la registrazione non esiste. Scegliere email e password in `DEV_TEACHER_EMAIL` e `DEV_TEACHER_PASSWORD` nel proprio `.env`, poi, con il database acceso:
+
+   ```bash
+   cd backend && npm install && npm run db:migrate
+   NODE_ENV=development npm run db:seed    # PowerShell: $env:NODE_ENV='development'; npm run db:seed
+   ```
+
+   Si accede da http://localhost:8080/docente/accesso.
 
 Per fermare tutto: `docker compose down`. Per cancellare anche i dati del database: aggiungere `-v`.

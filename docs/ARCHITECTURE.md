@@ -8,9 +8,9 @@ Documento di riferimento condiviso per lo sviluppo coordinato di **Frontend**, *
 
 | Area | Responsabile | Ambito Tecnico |
 | :--- | :--- | :--- |
-| **Backend & Core Domain** | Pierpaolo Cannone | Moduli NestJS, macchina a stati (`State`), `Observer`, `Command`, Event Sourcing, CQRS e persistenza PostgreSQL. |
-| **Frontend & Real-Time** | Pietro Stipo | SPA React + Vite (interfacce Docente e Studente), client Socket.IO, gestione stanze, riconnessione e accessibilità UI. |
-| **Game Design, Replay & QA** | Andrea Cupertino | Catalogo sfide GoF (`Factory Method`), regole punteggio (`Strategy`), `ReplayIterator`, learning analytics e test suite. |
+| **Backend & Core Domain** | Pierpaolo Cannone | Moduli NestJS, macchina a stati (`State`), `Observer`, `Command`, regole punteggio (`Strategy`, `Decorator`), Event Sourcing, CQRS e persistenza PostgreSQL. |
+| **Frontend & Integrazione** | Andrea Cupertino | SPA React + Vite (interfacce Docente e Studente), client Socket.IO, gestione stanze, riconnessione e accessibilità UI; `Factory Method` delle sfide e assemblaggio dei componenti. |
+| **Catalogo delle sfide** | Pietro Stipo | Domande sui pattern GoF, formato JSON e controllo automatico del catalogo. |
 
 ---
 

@@ -18,14 +18,14 @@ export function TeamList({ teams }: Props) {
       ) : (
         <ol className="team-list__items">
           {teams.map(team => (
-            <li key={team.id} className="team-list__item">
-              {team.name}
+            <li key={team.teamId} className="team-list__item">
+              {team.teamName}
             </li>
           ))}
         </ol>
       )}
       <p className="visually-hidden" aria-live="polite">
-        {ultima ? `È entrata la squadra ${ultima.name}. Squadre collegate: ${teams.length}.` : ''}
+        {ultima ? `È entrata la squadra ${ultima.teamName}. Squadre collegate: ${teams.length}.` : ''}
       </p>
     </section>
   );

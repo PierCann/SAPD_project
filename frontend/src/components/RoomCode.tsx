@@ -7,7 +7,7 @@ interface Props {
 /** Codice della partita, grande per il proiettore, con copia negli appunti. */
 export function RoomCode({ code }: Props) {
   const [copia, setCopia] = useState<'pronto' | 'copiato' | 'errore'>('pronto');
-  const gruppi = code.match(/.{1,3}/g) ?? [code];
+  const gruppi = code.match(/.{1,4}/g) ?? [code];
 
   async function copiaCodice() {
     try {
