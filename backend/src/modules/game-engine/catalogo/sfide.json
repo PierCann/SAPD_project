@@ -1,0 +1,402 @@
+[
+  {
+    "id": "obs-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Observer",
+    "difficolta": 1,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Termometro {\n  private osservatori: Osservatore[] = [];\n\n  iscrivi(o: Osservatore) {\n    this.osservatori.push(o);\n  }\n\n  imposta(temperatura: number) {\n    this.osservatori.forEach((o) => o.aggiorna(temperatura));\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Observer" },
+      { "id": "B", "testo": "Strategy" },
+      { "id": "C", "testo": "Command" },
+      { "id": "D", "testo": "State" }
+    ],
+    "rispostaCorrettaId": "A",
+    "spiegazione": "Il Termometro (Subject) mantiene una lista di osservatori e li notifica a ogni cambiamento. È la struttura tipica dell'Observer."
+  },
+  {
+    "id": "dec-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Decorator",
+    "difficolta": 1,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Bevanda {\n  costo(): number;\n}\n\nclass CaffeBase implements Bevanda {\n  costo() {\n    return 1;\n  }\n}\n\nclass ConLatte implements Bevanda {\n  constructor(private bevanda: Bevanda) {}\n\n  costo() {\n    return this.bevanda.costo() + 0.5;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Adapter" },
+      { "id": "B", "testo": "Facade" },
+      { "id": "C", "testo": "Decorator" },
+      { "id": "D", "testo": "Builder" }
+    ],
+    "rispostaCorrettaId": "C",
+    "spiegazione": "ConLatte avvolge un'altra Bevanda con la stessa interfaccia e aggiunge un comportamento (il costo del latte). Più decorator si possono impilare uno sull'altro: è il Decorator."
+  },
+  {
+    "id": "cmd-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Command",
+    "difficolta": 2,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Comando {\n  esegui(): void;\n  annulla(): void;\n}\n\nclass AccendiLuce implements Comando {\n  constructor(private luce: Luce) {}\n\n  esegui() {\n    this.luce.accendi();\n  }\n\n  annulla() {\n    this.luce.spegni();\n  }\n}\n\nclass Telecomando {\n  private storico: Comando[] = [];\n\n  premi(c: Comando) {\n    c.esegui();\n    this.storico.push(c);\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Strategy" },
+      { "id": "B", "testo": "Command" },
+      { "id": "C", "testo": "Observer" },
+      { "id": "D", "testo": "Memento" }
+    ],
+    "rispostaCorrettaId": "B",
+    "spiegazione": "Ogni richiesta è incapsulata in un oggetto (Comando) con esegui() e annulla(), e il Telecomando può eseguirla e tenerne lo storico. È il Command."
+  },
+  {
+    "id": "fm-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Factory Method",
+    "difficolta": 2,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "abstract class Editor {\n  abstract creaDocumento(): Documento;\n\n  apri() {\n    const doc = this.creaDocumento();\n    doc.leggi();\n  }\n}\n\nclass EditorTesto extends Editor {\n  creaDocumento() {\n    return new DocumentoTesto();\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Abstract Factory" },
+      { "id": "B", "testo": "Builder" },
+      { "id": "C", "testo": "Prototype" },
+      { "id": "D", "testo": "Factory Method" }
+    ],
+    "rispostaCorrettaId": "D",
+    "spiegazione": "La classe base dichiara un metodo di creazione astratto (creaDocumento) e le sottoclassi decidono quale oggetto istanziare. È il Factory Method."
+  },
+  {
+    "id": "ada-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Adapter",
+    "difficolta": 1,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class VecchioLettore {\n  leggiDati(): string {\n    return 'dati';\n  }\n}\n\ninterface Lettore {\n  leggi(): string;\n}\n\nclass LettoreAdapter implements Lettore {\n  constructor(private vecchio: VecchioLettore) {}\n\n  leggi(): string {\n    return this.vecchio.leggiDati();\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Bridge" },
+      { "id": "B", "testo": "Adapter" },
+      { "id": "C", "testo": "Facade" },
+      { "id": "D", "testo": "Proxy" }
+    ],
+    "rispostaCorrettaId": "B",
+    "spiegazione": "LettoreAdapter traduce l'interfaccia di VecchioLettore (leggiDati) in quella attesa dal client (leggi). Rendere compatibili interfacce diverse è lo scopo dell'Adapter."
+  },
+  {
+    "id": "it-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Iterator",
+    "difficolta": 1,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Iteratore<T> {\n  haProssimo(): boolean;\n  prossimo(): T;\n}\n\nclass IteratorePlaylist implements Iteratore<string> {\n  private i = 0;\n\n  constructor(private canzoni: string[]) {}\n\n  haProssimo() {\n    return this.i < this.canzoni.length;\n  }\n\n  prossimo() {\n    return this.canzoni[this.i++];\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Composite" },
+      { "id": "B", "testo": "Visitor" },
+      { "id": "C", "testo": "Iterator" },
+      { "id": "D", "testo": "Mediator" }
+    ],
+    "rispostaCorrettaId": "C",
+    "spiegazione": "L'oggetto permette di scorrere una collezione elemento per elemento (haProssimo, prossimo) senza esporne la struttura interna. È l'Iterator."
+  },
+  {
+    "id": "mem-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Memento",
+    "difficolta": 3,
+    "testo": "Quale pattern GoF è implementato nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Istantanea {\n  constructor(readonly testo: string) {}\n}\n\nclass Editor {\n  private testo = '';\n\n  scrivi(t: string) {\n    this.testo += t;\n  }\n\n  salva(): Istantanea {\n    return new Istantanea(this.testo);\n  }\n\n  ripristina(i: Istantanea) {\n    this.testo = i.testo;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Memento" },
+      { "id": "B", "testo": "Prototype" },
+      { "id": "C", "testo": "Command" },
+      { "id": "D", "testo": "State" }
+    ],
+    "rispostaCorrettaId": "A",
+    "spiegazione": "L'Editor salva il proprio stato interno in un oggetto esterno (Istantanea) e può tornare a quello stato in seguito, senza che altri conoscano i suoi dettagli. È il Memento."
+  },
+  {
+    "id": "sgl-001",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Singleton",
+    "difficolta": 2,
+    "testo": "Questa classe vuole essere un Singleton, ma ha un errore. Quale?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Configurazione {\n  private static istanza: Configurazione;\n\n  constructor() {}\n\n  static getIstanza(): Configurazione {\n    if (!Configurazione.istanza) {\n      Configurazione.istanza = new Configurazione();\n    }\n    return Configurazione.istanza;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Il costruttore è pubblico: si possono creare altre istanze con new" },
+      { "id": "B", "testo": "Il campo istanza è dichiarato static" },
+      { "id": "C", "testo": "getIstanza crea l'oggetto solo al primo accesso" },
+      { "id": "D", "testo": "Il metodo getIstanza restituisce il tipo Configurazione" }
+    ],
+    "rispostaCorrettaId": "A",
+    "spiegazione": "In un Singleton il costruttore deve essere privato, altrimenti chiunque può fare new Configurazione() e ottenere più istanze. Le altre opzioni descrivono parti corrette dell'implementazione."
+  },
+  {
+    "id": "obs-002",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Observer",
+    "difficolta": 1,
+    "testo": "Gli osservatori si iscrivono, ma non ricevono mai gli aggiornamenti. Quale errore causa il problema?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Osservatore {\n  aggiorna(t: number): void;\n}\n\nclass Meteo {\n  private osservatori: Osservatore[] = [];\n  private temperatura = 0;\n\n  iscrivi(o: Osservatore) {\n    this.osservatori.push(o);\n  }\n\n  imposta(t: number) {\n    this.temperatura = t;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "iscrivi aggiunge l'osservatore alla lista con push" },
+      { "id": "B", "testo": "imposta cambia la temperatura ma non notifica gli osservatori" },
+      { "id": "C", "testo": "La lista degli osservatori è dichiarata private" },
+      { "id": "D", "testo": "Osservatore è definito come interfaccia" }
+    ],
+    "rispostaCorrettaId": "B",
+    "spiegazione": "Dopo ogni cambiamento di stato il Subject deve chiamare aggiorna() su tutti gli osservatori. Qui imposta() modifica il valore e basta, quindi nessuno viene avvisato."
+  },
+  {
+    "id": "str-002",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Strategy",
+    "difficolta": 2,
+    "testo": "Questa classe dovrebbe applicare il pattern Strategy per il calcolo della commissione, ma non lo fa. Qual è il problema?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Pagamento {\n  constructor(private tipo: string) {}\n\n  commissione(importo: number): number {\n    if (this.tipo === 'carta') {\n      return importo * 0.01;\n    } else if (this.tipo === 'paypal') {\n      return importo * 0.02;\n    }\n    return 0;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Il campo tipo è dichiarato private" },
+      { "id": "B", "testo": "Il metodo commissione ha un solo parametro" },
+      { "id": "C", "testo": "Il metodo commissione restituisce un numero" },
+      { "id": "D", "testo": "L'algoritmo è scelto con if/else invece di essere delegato a una strategia sostituibile" }
+    ],
+    "rispostaCorrettaId": "D",
+    "spiegazione": "Con lo Strategy ogni algoritmo vive in una classe separata e il contesto lo riceve come oggetto. Qui aggiungere un metodo di pagamento obbliga a modificare la classe, e il pattern non viene rispettato."
+  },
+  {
+    "id": "sta-001",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "State",
+    "difficolta": 3,
+    "testo": "Un semaforo implementato con il pattern State resta rosso per sempre. Quale errore causa il problema?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface StatoSemaforo {\n  prossimo(s: Semaforo): void;\n}\n\nclass Rosso implements StatoSemaforo {\n  prossimo(s: Semaforo) {\n    // nessuna transizione\n  }\n}\n\nclass Verde implements StatoSemaforo {\n  prossimo(s: Semaforo) {\n    s.imposta(new Giallo());\n  }\n}\n\nclass Giallo implements StatoSemaforo {\n  prossimo(s: Semaforo) {\n    s.imposta(new Rosso());\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "L'interfaccia StatoSemaforo ha un solo metodo" },
+      { "id": "B", "testo": "Verde passa a Giallo prima di tornare a Rosso" },
+      { "id": "C", "testo": "Gli stati sono classi separate invece di un enum" },
+      { "id": "D", "testo": "Rosso non chiede al contesto di passare allo stato successivo" }
+    ],
+    "rispostaCorrettaId": "D",
+    "spiegazione": "Nello State ogni stato concreto decide la transizione chiamando imposta() sul contesto. Rosso non lo fa, quindi il semaforo non esce mai da quello stato. La sequenza Verde, Giallo, Rosso è invece corretta."
+  },
+  {
+    "id": "fm-003",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Factory Method",
+    "difficolta": 2,
+    "testo": "Editor dovrebbe usare un Factory Method per creare i documenti. Quale errore impedisce di cambiare il tipo di documento senza modificare Editor?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Editor {\n  apri() {\n    const doc = new DocumentoTesto();\n    doc.leggi();\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "apri istanzia direttamente DocumentoTesto, legando Editor a un tipo concreto" },
+      { "id": "B", "testo": "Il metodo apri non restituisce nessun valore" },
+      { "id": "C", "testo": "DocumentoTesto ha un metodo leggi" },
+      { "id": "D", "testo": "La classe Editor ha un solo metodo" }
+    ],
+    "rispostaCorrettaId": "A",
+    "spiegazione": "Con il Factory Method la creazione è delegata a un metodo (creaDocumento) ridefinibile dalle sottoclassi. Il new diretto dentro apri() blocca Editor su DocumentoTesto."
+  },
+  {
+    "id": "dec-002",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Decorator",
+    "difficolta": 2,
+    "testo": "Un caffè con latte dovrebbe costare 1.5 (caffè 1 + latte 0.5), ma costa sempre 0.5. Quale errore c'è nel decorator?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Bevanda {\n  costo(): number;\n}\n\nclass ConLatte implements Bevanda {\n  constructor(private bevanda: Bevanda) {}\n\n  costo() {\n    return 0.5;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Il costruttore riceve una Bevanda" },
+      { "id": "B", "testo": "ConLatte implementa l'interfaccia Bevanda" },
+      { "id": "C", "testo": "costo ignora la bevanda avvolta e non la include nel calcolo" },
+      { "id": "D", "testo": "Il valore 0.5 è un numero decimale" }
+    ],
+    "rispostaCorrettaId": "C",
+    "spiegazione": "Un Decorator deve delegare alla componente avvolta e poi aggiungere il suo comportamento: this.bevanda.costo() + 0.5. Qui la bevanda viene ricevuta ma mai usata."
+  },
+  {
+    "id": "it-002",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Iterator",
+    "difficolta": 2,
+    "testo": "Un ciclo while (it.haProssimo()) su questo iteratore non termina mai. Quale errore causa il problema?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class IteratorePlaylist {\n  private i = 0;\n\n  constructor(private canzoni: string[]) {}\n\n  haProssimo() {\n    return this.i < this.canzoni.length;\n  }\n\n  prossimo() {\n    return this.canzoni[this.i];\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "L'indice i è un campo privato" },
+      { "id": "B", "testo": "prossimo non incrementa l'indice e restituisce sempre lo stesso elemento" },
+      { "id": "C", "testo": "haProssimo confronta l'indice con la lunghezza dell'array" },
+      { "id": "D", "testo": "L'array canzoni è passato dal costruttore" }
+    ],
+    "rispostaCorrettaId": "B",
+    "spiegazione": "L'iteratore deve avanzare a ogni chiamata di prossimo() (per esempio con this.i++). Senza incremento, haProssimo() resta sempre vero e il ciclo è infinito."
+  },
+  {
+    "id": "str-001",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Strategy",
+    "difficolta": 2,
+    "testo": "Nel pattern Strategy, quale ruolo ha la classe PunteggioEsatto?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface StrategiaPunteggio {\n  calcola(corretta: boolean, secondi: number): number;\n}\n\nclass PunteggioEsatto implements StrategiaPunteggio {\n  calcola(corretta: boolean, secondi: number): number {\n    return corretta ? 100 : 0;\n  }\n}\n\nclass Round {\n  constructor(private strategia: StrategiaPunteggio) {}\n\n  assegna(corretta: boolean, secondi: number): number {\n    return this.strategia.calcola(corretta, secondi);\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Context" },
+      { "id": "B", "testo": "Strategy (interfaccia)" },
+      { "id": "C", "testo": "ConcreteStrategy" },
+      { "id": "D", "testo": "Client" }
+    ],
+    "rispostaCorrettaId": "C",
+    "spiegazione": "PunteggioEsatto implementa l'interfaccia StrategiaPunteggio con un algoritmo concreto: è una ConcreteStrategy. Il Context è la classe Round, che usa la strategia."
+  },
+  {
+    "id": "obs-003",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Observer",
+    "difficolta": 2,
+    "testo": "Nel pattern Observer, quale ruolo ha la classe Display?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Osservatore {\n  aggiorna(t: number): void;\n}\n\nclass Display implements Osservatore {\n  aggiorna(t: number) {\n    console.log('Temperatura: ' + t);\n  }\n}\n\nclass Sensore {\n  private osservatori: Osservatore[] = [];\n\n  iscrivi(o: Osservatore) {\n    this.osservatori.push(o);\n  }\n\n  imposta(t: number) {\n    this.osservatori.forEach((o) => o.aggiorna(t));\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Subject" },
+      { "id": "B", "testo": "ConcreteObserver" },
+      { "id": "C", "testo": "Observer (interfaccia)" },
+      { "id": "D", "testo": "Client" }
+    ],
+    "rispostaCorrettaId": "B",
+    "spiegazione": "Display implementa l'interfaccia Osservatore con un comportamento concreto (stampare la temperatura): è un ConcreteObserver. Il Subject è Sensore, che li notifica."
+  },
+  {
+    "id": "cmd-003",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Command",
+    "difficolta": 2,
+    "testo": "Nel pattern Command, quale ruolo ha la classe Luce?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Luce {\n  accendi() {}\n  spegni() {}\n}\n\ninterface Comando {\n  esegui(): void;\n}\n\nclass AccendiLuce implements Comando {\n  constructor(private luce: Luce) {}\n\n  esegui() {\n    this.luce.accendi();\n  }\n}\n\nclass Telecomando {\n  premi(c: Comando) {\n    c.esegui();\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Invoker" },
+      { "id": "B", "testo": "ConcreteCommand" },
+      { "id": "C", "testo": "Receiver" },
+      { "id": "D", "testo": "Command (interfaccia)" }
+    ],
+    "rispostaCorrettaId": "C",
+    "spiegazione": "Luce è l'oggetto che sa eseguire davvero l'operazione (accendi, spegni): è il Receiver. L'Invoker è Telecomando, il ConcreteCommand è AccendiLuce."
+  },
+  {
+    "id": "sta-002",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "State",
+    "difficolta": 2,
+    "testo": "Nel pattern State, quale ruolo ha la classe Partita?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface StatoPartita {\n  avvia(p: Partita): void;\n}\n\nclass LobbyState implements StatoPartita {\n  avvia(p: Partita) {\n    p.cambiaStato(new RoundAttivoState());\n  }\n}\n\nclass Partita {\n  private stato: StatoPartita = new LobbyState();\n\n  avvia() {\n    this.stato.avvia(this);\n  }\n\n  cambiaStato(s: StatoPartita) {\n    this.stato = s;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "State (interfaccia)" },
+      { "id": "B", "testo": "ConcreteState" },
+      { "id": "C", "testo": "Client" },
+      { "id": "D", "testo": "Context" }
+    ],
+    "rispostaCorrettaId": "D",
+    "spiegazione": "Partita tiene lo stato corrente e gli delega le richieste: è il Context. LobbyState è un ConcreteState e StatoPartita è l'interfaccia State."
+  },
+  {
+    "id": "ada-002",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Adapter",
+    "difficolta": 2,
+    "testo": "Nel pattern Adapter, quale ruolo ha la classe VecchioLettore?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class VecchioLettore {\n  leggiDati(): string {\n    return 'dati';\n  }\n}\n\ninterface Lettore {\n  leggi(): string;\n}\n\nclass LettoreAdapter implements Lettore {\n  constructor(private vecchio: VecchioLettore) {}\n\n  leggi(): string {\n    return this.vecchio.leggiDati();\n  }\n}\n\nclass App {\n  constructor(private lettore: Lettore) {}\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Target" },
+      { "id": "B", "testo": "Adapter" },
+      { "id": "C", "testo": "Client" },
+      { "id": "D", "testo": "Adaptee" }
+    ],
+    "rispostaCorrettaId": "D",
+    "spiegazione": "VecchioLettore è la classe esistente con l'interfaccia incompatibile, che viene adattata: è l'Adaptee. Il Target è Lettore, l'Adapter è LettoreAdapter e il Client è App."
+  },
+  {
+    "id": "dec-003",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Decorator",
+    "difficolta": 3,
+    "testo": "Nel pattern Decorator, quale ruolo ha la classe CaffeBase?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Bevanda {\n  costo(): number;\n}\n\nclass CaffeBase implements Bevanda {\n  costo() {\n    return 1;\n  }\n}\n\nclass ConLatte implements Bevanda {\n  constructor(private bevanda: Bevanda) {}\n\n  costo() {\n    return this.bevanda.costo() + 0.5;\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "ConcreteComponent" },
+      { "id": "B", "testo": "Decorator" },
+      { "id": "C", "testo": "ConcreteDecorator" },
+      { "id": "D", "testo": "Component (interfaccia)" }
+    ],
+    "rispostaCorrettaId": "A",
+    "spiegazione": "CaffeBase è l'oggetto di base che viene arricchito: è il ConcreteComponent. L'interfaccia Bevanda è il Component e ConLatte è un ConcreteDecorator."
+  }
+]
