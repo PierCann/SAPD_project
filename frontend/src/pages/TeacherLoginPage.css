@@ -1,46 +1,74 @@
+/* Ingresso, accesso e nuova partita: nome grande sul campo, modulo su un foglio bianco. */
 .login {
-  box-sizing: border-box;
-  max-inline-size: 28rem;
-  margin-inline: auto;
-  padding: clamp(2rem, 10vh, 6rem) 1.25rem 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(20rem, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  padding: clamp(1.5rem, 5vw, 5rem);
 }
 .login__title {
   margin: 0;
-  font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.6rem);
-  font-weight: 600;
-  line-height: 1.12;
+  max-inline-size: 7ch;
+  font-size: clamp(3.4rem, 9.5vw, 9rem);
+  font-weight: 800;
+  line-height: .92;
+  letter-spacing: -.025em;
 }
 .login__intro {
-  margin: .6rem 0 1.75rem;
-  color: var(--muted);
+  margin: 1.5rem 0 0;
+  max-inline-size: 30ch;
+  color: var(--on-court-soft);
+  font-size: clamp(1.1rem, 1rem + .6vw, 1.5rem);
+  line-height: 1.35;
+}
+.login__panel {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  justify-self: end;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+.login__panel > :first-child {
+  margin-block-start: 0;
 }
 .login__notice {
   margin: 0 0 1.25rem;
-  padding: .7rem .9rem;
-  border-radius: .5rem;
-  background: var(--ink);
-  color: var(--paper);
+  padding: .75rem 1rem;
+  border-radius: .6rem;
+  background: var(--lane);
+  font-weight: 560;
 }
 .login__form {
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 .login__field {
   display: grid;
-  gap: .3rem;
-  font-weight: 560;
+  gap: .35rem;
+  font-weight: 600;
 }
 .login__field input {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 3rem;
-  padding: .5rem .75rem;
-  border: 1px solid #8a8475;
-  border-radius: .5rem;
+  min-block-size: 3.25rem;
+  padding: .5rem .85rem;
+  border: 2px solid var(--edge);
+  border-radius: .7rem;
   background: #fff;
   color: var(--ink);
   font: inherit;
-  font-weight: 450;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+.login__field .login__code {
+  min-block-size: 4.25rem;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 .login__field input[aria-invalid] {
   border-color: var(--danger);
@@ -48,11 +76,42 @@
 .login__error {
   margin: 0;
   color: var(--danger);
-  font-weight: 560;
+  font-weight: 600;
 }
 .login__error:empty {
   display: none;
 }
-.login .ts-button {
-  justify-self: start;
+.login__form .ts-button {
+  inline-size: 100%;
+}
+.login__other {
+  margin: 1.25rem 0 0;
+}
+.new-room__notice {
+  margin-block-end: 1.25rem;
+  font-weight: 600;
+}
+.new-room__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+}
+@media (max-width: 810px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1.5rem;
+    padding: 1.75rem 1rem;
+  }
+  .login__title {
+    font-size: clamp(2.2rem, 17vw, 5.5rem);
+  }
+  .login__intro {
+    margin-block-start: .9rem;
+  }
+  .login__panel {
+    justify-self: stretch;
+    max-inline-size: none;
+  }
 }

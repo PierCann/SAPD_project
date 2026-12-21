@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import type { LeaderboardEntry } from '../types/session';
+import { placeOf } from './Podium';
 
 interface Props {
   entries: LeaderboardEntry[];
@@ -7,8 +9,9 @@ interface Props {
   ownTeamId?: string;
 }
 
-/** Posizione, squadra, punti presi nell'ultimo round e totale. A pari punti la posizione è la stessa. */
+/** Classifica a corsie: la parte colorata di ogni riga è in proporzione ai punti della prima. */
 export function Leaderboard({ entries, title, ownTeamId }: Props) {
+  const best = Math.max(1, ...entries.map(entry => entry.score));
   return (
     <table className="leaderboard">
       <caption>{title}</caption>
@@ -17,8 +20,9 @@ export function Leaderboard({ entries, title, ownTeamId }: Props) {
       </thead>
       <tbody>
         {entries.map(({ teamId, teamName, score, lastRoundDelta }) => (
-          <tr key={teamId} className={teamId === ownTeamId ? 'leaderboard__own' : undefined}>
-            <td>{entries.findIndex(entry => entry.score === score) + 1}</td>
+          <tr key={teamId} className={teamId === ownTeamId ? 'leaderboard__own' : undefined}
+            style={{ '--share': `${(score / best) * 100}%` } as CSSProperties}>
+            <td>{placeOf(entries, score)}</td>
             <th scope="row">{teamName}{teamId === ownTeamId && <span className="leaderboard__you"> (voi)</span>}</th>
             <td>{lastRoundDelta > 0 ? `+${lastRoundDelta}` : '0'}</td>
             <td>{score}</td>

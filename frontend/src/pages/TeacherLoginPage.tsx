@@ -34,9 +34,12 @@ export function TeacherLoginPage() {
   }
 
   return (
-    <main className="login">
+    <main className="login court">
+      <div className="login__intro-block">
       <h1 className="login__title">Accesso docente</h1>
       <p className="login__intro">Entra per creare una partita e proiettare il codice in aula.</p>
+      </div>
+      <div className="login__panel">
       {expired && !error && <p className="login__notice" role="status">L'accesso è scaduto. Entra di nuovo per continuare.</p>}
       <form className="login__form" onSubmit={submit}>
         <label className="login__field">
@@ -54,6 +57,7 @@ export function TeacherLoginPage() {
         </button>
       </form>
       <p className="login__other"><Link to="/">Sei una squadra? Entra con il codice</Link></p>
+      </div>
     </main>
   );
 }

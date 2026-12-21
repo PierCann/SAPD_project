@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
+import { AppBar } from '../components/AppBar';
 import { Leaderboard } from '../components/Leaderboard';
+import { Podium } from '../components/Podium';
 import { RoundStatus } from '../components/RoundStatus';
 import { useRoom } from '../socket/useRoom';
 import { loadRoom, loadToken } from '../state/teacherStorage';
@@ -21,22 +23,23 @@ function Board({ token, room }: { token: string; room: Room }) {
   const finished = state?.phase === 'SESSION_FINISHED';
 
   return (
-    <main className="board">
-      <header className="board__bar">
-        <h1>{finished ? 'Classifica finale' : 'Classifica'}</h1>
-        <Link to="/docente/lobby">Torna alla partita</Link>
-      </header>
+    <>
+    <AppBar><Link to="/docente/lobby">Torna alla partita</Link></AppBar>
+    <main className="board court">
+      {state?.phase !== 'ACTIVE' && <h1>{finished ? 'Classifica finale' : 'Classifica'}</h1>}
+      {finished && state.leaderboard && <Podium entries={state.leaderboard} />}
       {connection === 'offline' && <p className="student__offline" role="status">Server non collegato, nuovo tentativo in corso…</p>}
       {state?.phase === 'LOBBY' && <p>La classifica compare dopo il primo round.</p>}
       {state?.phase === 'ACTIVE' && (
         <>
-          <p>La classifica si aggiorna quando il docente chiude il round.</p>
           <RoundStatus state={state} />
+          <p>La classifica si aggiorna quando il docente chiude il round.</p>
         </>
       )}
       {state?.leaderboard && (
-        <Leaderboard entries={state.leaderboard} title={`Dopo il round ${state.currentRoundNumber}`} />
+        <Leaderboard entries={state.leaderboard} title={finished ? 'Tutte le squadre' : `Dopo il round ${state.currentRoundNumber}`} />
       )}
     </main>
+    </>
   );
 }

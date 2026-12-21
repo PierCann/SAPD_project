@@ -19,7 +19,7 @@ export function RoomCode({ code }: Props) {
   }
 
   return (
-    <div className="room-code">
+    <div className="room-code court">
       <p className="room-code__label" id="room-code-label">Codice della partita</p>
       <p className="room-code__value" aria-labelledby="room-code-label">
         {gruppi.map((gruppo, i) => (

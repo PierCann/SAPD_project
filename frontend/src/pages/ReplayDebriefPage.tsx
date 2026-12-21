@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError } from '../api/http';
 import { getReplay } from '../api/sessions';
+import { AppBar } from '../components/AppBar';
 import { Leaderboard } from '../components/Leaderboard';
 import { ReplayControls } from '../components/ReplayControls';
 import { ReplayIterator } from '../state/ReplayIterator';
@@ -41,11 +42,10 @@ export function ReplayDebriefPage() {
 
   if (!token || !room) return <Navigate to="/docente/lobby" replace />;
   return (
+    <>
+    <AppBar><Link to="/docente/lobby">Torna alla partita</Link></AppBar>
     <main className="board">
-      <header className="board__bar">
-        <h1>Replay della partita</h1>
-        <Link to="/docente/lobby">Torna alla partita</Link>
-      </header>
+      <h1>Replay della partita</h1>
       {failed ? (
         <p role="alert">Il replay non è stato caricato.{' '}
           <button type="button" className="lobby__secondary" onClick={() => setAttempt(n => n + 1)}>Riprova</button>
@@ -54,6 +54,7 @@ export function ReplayDebriefPage() {
         : data.statistics.rounds.length === 0 ? <p>Il replay è disponibile dopo l'avvio del primo round.</p>
           : <Player data={data} />}
     </main>
+    </>
   );
 }
 
@@ -82,6 +83,7 @@ function Player({ data }: { data: ReplayData }) {
   const { teamCount } = data.statistics;
   return (
     <>
+      <section className="replay__stage court" aria-label="Lettore">
       <p className="replay__event" aria-live={playing ? 'off' : 'polite'}>{frame.description}</p>
       <ReplayControls position={frame.position} length={iterator.length} playing={playing} rounds={rounds}
         currentRound={frame.roundNumber}
@@ -92,7 +94,8 @@ function Player({ data }: { data: ReplayData }) {
           if (!playing && !iterator.hasNext()) setFrame(iterator.seek(0));
           setPlaying(!playing);
         }} />
-      <div className="replay__panels">
+      </section>
+      <div className="lobby__columns replay__panels">
         <section aria-labelledby="replay-answers">
           <h2 id="replay-answers" className="round-setup__title">
             {frame.roundNumber ? `Risposte del round ${frame.roundNumber}` : 'Risposte'}

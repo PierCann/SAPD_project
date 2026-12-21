@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router';
 import { ApiError } from '../api/http';
 import { createRoom } from '../api/sessions';
+import { AppBar } from '../components/AppBar';
 import { Leaderboard } from '../components/Leaderboard';
+import { Podium } from '../components/Podium';
 import { QuestionView } from '../components/QuestionView';
 import { RoomCode } from '../components/RoomCode';
 import { RoundSetup } from '../components/RoundSetup';
@@ -88,15 +90,19 @@ function NewRoom({ token, notice, onCreated, onLeave }: NewRoomProps) {
   }
 
   return (
-    <main className="new-room">
-      <h1 className="new-room__title">Nuova partita</h1>
-      <p className="new-room__intro">Ottieni un codice da proiettare: le squadre lo useranno per entrare.</p>
+    <main className="login court">
+      <div className="login__intro-block">
+        <h1 className="login__title">Nuova partita</h1>
+        <p className="login__intro">Ottieni un codice da proiettare: le squadre lo useranno per entrare.</p>
+      </div>
+      <div className="login__panel">
       {(error || notice) && <p className={error ? 'lobby__error' : 'new-room__notice'} role="alert">{error || notice}</p>}
       <div className="new-room__actions">
         <button type="button" className="ts-button" aria-disabled={creating} onClick={create}>
           {creating ? 'Creazione in corso…' : 'Crea la partita'}
         </button>
         <button type="button" className="lobby__secondary" onClick={() => onLeave(false)}>Esci</button>
+      </div>
       </div>
     </main>
   );
@@ -124,8 +130,7 @@ interface LobbyProps {
   onAccessProblem: (problem: AccessProblem) => void;
 }
 
-// Layout: una decisione (avviare o chiudere il round)
-// con le prove accanto (codice, squadre) e il dettaglio del round di lato.
+// Ogni fase ha una sola decisione: avviare, chiudere o rivedere. I comandi restano sempre in vista.
 function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps) {
   const { state, connection, send } = useRoom(token, room.sessionId, onAccessProblem);
   const [sending, setSending] = useState(false);
@@ -152,35 +157,44 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
     if (teams.length === 0 || finished || window.confirm(message)) onNewRoom();
   }
 
-  function note() {
-    if (!state) return 'Caricamento della partita…';
-    if (teams.length === 0) return 'Serve almeno una squadra collegata.';
-    if (active) return 'Per finire la partita usa Termina adesso: dopo aver chiuso il round serve giocarne un altro.';
-    return `${teams.length === 1 ? 'Gioca 1 squadra' : `Giocano ${teams.length} squadre`}. Il round dura 30 secondi.`;
-  }
+  const start = (
+    <div className="lobby__actions">
+      <button type="button" className="ts-button" aria-disabled={blocked} onClick={() => run('command:start_round')}>
+        {state?.phase === 'ROUND_ENDED' ? `Avvia il round ${state.currentRoundNumber + 1}` : 'Avvia il primo round'}
+      </button>
+      <p className="lobby__action-note">
+        {!state ? 'Caricamento della partita…'
+          : teams.length === 0 ? 'Serve almeno una squadra collegata.'
+            : teams.length === 1 ? 'Gioca 1 squadra.' : `Giocano ${teams.length} squadre.`}
+      </p>
+    </div>
+  );
+  const problem = <p className="lobby__error" role="alert">{error}</p>;
 
   return (
-    <main className={`ts-spotlight lobby${!state || state.phase === 'LOBBY' ? '' : ' lobby--playing'}`}>
-      <h1 className="title">{!state || state.phase === 'LOBBY' ? 'Lobby della partita' : `Partita ${room.code}`}</h1>
-
-      <div className="scope">
+    <>
+      <AppBar context={
         <p className={`lobby__status lobby__status--${connection}`} role="status">
           <span className="lobby__dot" aria-hidden="true" />
           {connection === 'online' && state ? phaseLabels[state.phase]
-            : connection === 'offline' ? 'Server non collegato, nuovo tentativo in corso…' : 'Collegamento al server…'}
+            : connection === 'offline' ? 'Server non collegato, nuovo tentativo…' : 'Collegamento al server…'}
         </p>
-        <div className="lobby__links">
-          {state && state.phase !== 'LOBBY' && <Link to="/classifica">Classifica da proiettare</Link>}
-          {state && state.phase !== 'LOBBY' && <Link to="/docente/replay">Replay</Link>}
-          <button type="button" onClick={newRoom}>Nuova partita</button>
-          <button type="button" onClick={() => onLeave(false)}>Esci</button>
-        </div>
-      </div>
+      }>
+        {state && state.phase !== 'LOBBY' && <Link to="/classifica">Classifica</Link>}
+        {state && state.phase !== 'LOBBY' && <Link to="/docente/replay">Replay</Link>}
+        <button type="button" onClick={newRoom}>Nuova partita</button>
+        <button type="button" onClick={() => onLeave(false)}>Esci</button>
+      </AppBar>
 
-      <div className="work">
-        {(!state || state.phase === 'LOBBY') && <RoomCode code={room.code} />}
-        {state?.phase === 'LOBBY' && <TeamList teams={teams} />}
-        {active && (
+      {active ? (
+        <main className="lobby">
+          <RoundStatus state={state}>
+            <button type="button" className="ts-button" aria-disabled={blocked}
+              onClick={() => run('command:end_round')}>Chiudi il round</button>
+            <button type="button" className="lobby__secondary" aria-disabled={blocked} aria-describedby="finish-note"
+              onClick={() => run('command:end_round', true)}>Termina la partita</button>
+          </RoundStatus>
+          {problem}
           <QuestionView state={state}>
             <ol className="choices">
               {state.options?.map(option => (
@@ -188,36 +202,47 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
               ))}
             </ol>
           </QuestionView>
-        )}
-        {state?.leaderboard && (
-          <>
+          <p id="finish-note" className="lobby__action-note">
+            È l'ultimo round? Usa Termina la partita: si può fare solo mentre un round è aperto.
+          </p>
+        </main>
+      ) : finished ? (
+        <main className="lobby">
+          <section className="finale court">
+            <h1>Classifica finale</h1>
+            <Podium entries={state.leaderboard ?? []} />
+          </section>
+          <div className="lobby__columns">
+            <Leaderboard entries={state.leaderboard ?? []} title="Tutte le squadre" />
+            <div className="lobby__side">
+              <SolutionCard state={state} />
+              <Link to="/docente/replay" className="ts-button">Rivedi la partita</Link>
+            </div>
+          </div>
+        </main>
+      ) : state?.phase === 'ROUND_ENDED' ? (
+        <main className="lobby lobby__columns">
+          <Leaderboard entries={state.leaderboard ?? []} title={`Classifica dopo il round ${state.currentRoundNumber}`} />
+          <div className="lobby__side">
+            {start}
+            {problem}
             <SolutionCard state={state} />
-            <Leaderboard entries={state.leaderboard}
-              title={finished ? 'Classifica finale' : `Classifica dopo il round ${state.currentRoundNumber}`} />
-          </>
-        )}
-      </div>
-
-      <div className="detail">
-        {active ? <RoundStatus state={state} /> : !finished && <RoundSetup />}
-      </div>
-
-      <div className="actions">
-        {!finished && (
-          <button type="button" className="ts-button" aria-disabled={blocked}
-            onClick={() => run(active ? 'command:end_round' : 'command:start_round')}>
-            {active ? 'Chiudi il round'
-              : state?.phase === 'ROUND_ENDED' ? `Avvia il round ${state.currentRoundNumber + 1}` : 'Avvia il primo round'}
-          </button>
-        )}
-        {active && (
-          <button type="button" className="lobby__secondary" aria-disabled={blocked}
-            onClick={() => run('command:end_round', true)}>Termina la partita</button>
-        )}
-        {finished && <Link to="/docente/replay" className="ts-button">Rivedi la partita</Link>}
-        <p className="lobby__action-note">{finished ? 'La partita è finita.' : note()}</p>
-        <p className="lobby__error" role="alert">{error}</p>
-      </div>
-    </main>
+          </div>
+        </main>
+      ) : (
+        <main className="lobby lobby__columns">
+          <h1 className="visually-hidden">Lobby della partita</h1>
+          <div className="lobby__main">
+            <RoomCode code={room.code} />
+            {state && <TeamList teams={teams} />}
+          </div>
+          <div className="lobby__side">
+            {start}
+            {problem}
+            <RoundSetup />
+          </div>
+        </main>
+      )}
+    </>
   );
 }

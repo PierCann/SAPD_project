@@ -2,15 +2,22 @@
 @import './components/ts-button.css';
 @import './game.css';
 
+/* Colori dal campo di una palestra: pavimento verde, linee bianche, arancione per l'azione. */
 :root {
-  --paper: #f3eddf;
-  --surface: #fbf8f1;
-  --ink: #18191c;
-  --muted: #5b5850;
-  --line: #d8d0bd;
-  --mark: #ed4d22;
-  --ok: #1d6b3f;
-  --danger: #b3261e;
+  --court: #0b4a3d;
+  --court-lift: #14604f;
+  --on-court: #ffffff;
+  --on-court-soft: #cfe3dc;
+  --paper: #f2f6f4;
+  --surface: #ffffff;
+  --lane: #d3e8df;
+  --ink: #10211c;
+  --muted: #4b5d56;
+  --line: #c9d6d0;
+  --edge: #71847c;
+  --mark: #ff6b2c;
+  --ok: #14693f;
+  --danger: #b0271d;
 
   font-family: 'Figtree', system-ui, sans-serif;
   line-height: 1.5;
@@ -22,13 +29,32 @@ body {
   margin: 0;
 }
 
+#root {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root > main {
+  flex: 1;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
 a {
   color: inherit;
 }
 
-:where(a, button, select, input, summary):focus-visible {
-  outline: 2px solid var(--ink);
+:where(a, button, select, input, summary, pre):focus-visible {
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+/* Campo disegnato: linea di metà, cerchio e aree, tagliati dai bordi. */
+.court {
+  color: var(--on-court);
+  background: var(--court) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='xMidYMid slice' fill='none' stroke='%23fff' stroke-opacity='.17' stroke-width='5'%3E%3Cpath d='M-40 60H1480M-40 840H1480M560 60V840M1480 290H1180V610H1480M1480 130H1330A330 330 0 0 0 1330 770H1480'/%3E%3Ccircle cx='560' cy='450' r='190'/%3E%3Cpath d='M1180 330A120 120 0 0 0 1180 570'/%3E%3C/svg%3E") center / cover no-repeat;
 }
 
 .visually-hidden {

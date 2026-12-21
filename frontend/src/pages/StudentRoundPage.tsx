@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
+import { AppBar } from '../components/AppBar';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { Leaderboard } from '../components/Leaderboard';
+import { placeOf } from '../components/Podium';
 import { QuestionView } from '../components/QuestionView';
 import { SolutionCard } from '../components/SolutionCard';
 import { newId } from '../newId';
@@ -32,17 +34,20 @@ export function StudentRoundPage() {
 function Game({ team, onLeave }: { team: JoinedTeam; onLeave: (problem?: AccessProblem) => void }) {
   const { state, connection, send } = useRoom(team.token, team.sessionId, onLeave);
 
+  // Nuova domanda o esito: si riparte dall'alto, anche se si era scesi fino alle risposte.
+  useEffect(() => { window.scrollTo(0, 0); }, [state?.phase, state?.currentRoundNumber]);
+
   function leave() {
     if (state?.phase === 'SESSION_FINISHED' ||
         window.confirm('Vuoi uscire? La squadra non potrà rientrare in questa partita.')) onLeave();
   }
 
   return (
-    <main className="student">
-      <header className="student__bar">
-        <p className="student__team">{team.teamName}</p>
-        <button type="button" className="student__leave" onClick={leave}>Esci</button>
-      </header>
+    <>
+    <AppBar context={<p className="bar__team">{team.teamName}</p>}>
+      <button type="button" onClick={leave}>Esci</button>
+    </AppBar>
+    <main className={`student${state?.phase === 'LOBBY' ? ' student--waiting court' : ''}`}>
       {connection === 'offline' && (
         <p className="student__offline" role="status">Collegamento perso, nuovo tentativo in corso…</p>
       )}
@@ -57,6 +62,7 @@ function Game({ team, onLeave }: { team: JoinedTeam; onLeave: (problem?: AccessP
           ? <ActiveRound key={state.currentRoundNumber} state={state} online={connection === 'online'} send={send} />
           : <RoundResult state={state} teamId={team.teamId} />}
     </main>
+    </>
   );
 }
 
@@ -128,7 +134,7 @@ function ActiveRound({ state, online, send }: ActiveRoundProps) {
         <CountdownTimer msLeft={msLeft} />
       </div>
       <QuestionView state={state}>
-        <form ref={formRef} onSubmit={submit}>
+        <form ref={formRef} className="question__answers" onSubmit={submit}>
           <fieldset className="choices" disabled={locked}>
             <legend className="visually-hidden">Scegli una risposta</legend>
             {options.map(option => (
@@ -166,7 +172,7 @@ function RoundResult({ state, teamId }: { state: RoomState; teamId: string }) {
   const finished = state.phase === 'SESSION_FINISHED';
   // I punti dell'ultimo round vengono dal server; la risposta ricordata serve solo a dire quale era.
   const outcome = own && own.lastRoundDelta > 0 ? 'right' : answer ? 'wrong' : 'none';
-  const position = own ? leaderboard.findIndex(entry => entry.score === own.score) + 1 : null;
+  const position = own ? placeOf(leaderboard, own.score) : null;
 
   return (
     <>

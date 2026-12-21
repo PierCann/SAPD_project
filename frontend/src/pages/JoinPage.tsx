@@ -46,13 +46,16 @@ export function JoinPage() {
   }
 
   return (
-    <main className="login">
+    <main className="login court">
+      <div className="login__intro-block">
       <h1 className="login__title">Pattern Arena</h1>
-      <p className="login__intro">Sfida a squadre sui design pattern. Il codice è sullo schermo del docente.</p>
+      <p className="login__intro">Leggete il codice, trovate il pattern, rispondete prima che scada il tempo.</p>
+      </div>
+      <div className="login__panel">
       {notice && !error && <p className="login__notice" role="status">{notice}</p>}
       <form className="login__form" onSubmit={submit}>
         <label className="login__field">
-          <span>Codice della partita</span>
+          <span>Codice sullo schermo del docente</span>
           <input name="code" className="login__code" autoComplete="off" autoCapitalize="characters" spellCheck={false}
             required maxLength={12} aria-describedby="join-error" />
         </label>
@@ -74,6 +77,7 @@ export function JoinPage() {
         </p>
       )}
       <p className="login__other"><Link to="/docente/lobby">Sei il docente? Crea una partita</Link></p>
+      </div>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 /* Pulsante principale. */
 .ts-button {
-  --ts-fill: #ed4d22;
+  --ts-fill: #ff6b2c;
   --ts-label: #000000;
   display: inline-block;
   align-content: center;
