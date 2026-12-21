@@ -12,6 +12,7 @@ import { AppModule } from '../src/app.module';
 import { loadDatabaseUrl, validateConfig } from '../src/config';
 import { configureApp } from '../src/main';
 import { AuthService } from '../src/modules/sessions/auth.service';
+import { GamePipeline } from '../src/modules/transport/game-pipeline';
 import { RoundSource } from '../src/modules/transport/round-source';
 
 jest.setTimeout(20000);
@@ -25,6 +26,7 @@ let outsider: string;
 let address: string;
 let created = false;
 let now = Date.now();
+let pick: jest.SpyInstance;
 const sockets: Socket[] = [];
 const api = () => request(app.getHttpServer());
 
@@ -42,6 +44,9 @@ beforeAll(async () => {
     "INSERT INTO teachers(email,password_hash,display_name) VALUES ('one','fixture','one'),('two','fixture','two') RETURNING id");
   [teacher, outsider] = rows.map(row => app.get(AuthService).issue({ role: 'TEACHER', sub: row.id }));
   jest.spyOn(app.get(RoundSource), 'now').mockImplementation(() => now);
+  // A known question (correct answer: A) keeps scores deterministic.
+  const source = app.get(RoundSource);
+  pick = jest.spyOn(source, 'pick').mockImplementation(() => source.get('obs-001'));
   await app.listen(0, '127.0.0.1');
   address = await app.getUrl();
 });
@@ -104,7 +109,7 @@ it('reconstructs two live rounds from zero and from persisted checkpoints', asyn
   for (const roundNumber of [1, 2]) {
     expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true });
     expect(await send(student, 'command:submit_answer', {
-      ...identity(sessionId), roundNumber, answerId: 'a',
+      ...identity(sessionId), roundNumber, answerId: 'A',
     })).toMatchObject({ ok: true });
     expect(await send(owner, 'command:end_round', {
       ...identity(sessionId), roundNumber, final: roundNumber === 2,
@@ -157,7 +162,7 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   const publicEvents: string[] = [];
   student.onAny(name => publicEvents.push(name));
   const start = identity(sessionId);
-  const answer = { ...identity(sessionId), roundNumber: 1, answerId: 'a' };
+  const answer = { ...identity(sessionId), roundNumber: 1, answerId: 'A' };
   const end = { ...identity(sessionId), roundNumber: 1, final: true };
   for (const response of [
     await send(student, 'command:start_round', start),
@@ -175,19 +180,22 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   await sync(student, sessionId);
   expect(started).toHaveBeenCalledTimes(1);
   expect(started.mock.calls[0][0]).toMatchObject({ expiresAt: now + 30000, options: expect.any(Array) });
-  expect(started.mock.calls[0][0]).not.toHaveProperty('answerId');
+  expect(started.mock.calls[0][0]).toMatchObject({ challengeType: 'RICONOSCI_PATTERN', snippet: expect.any(String) });
+  for (const key of ['answerId', 'explanation', 'challengeId', 'pattern']) {
+    expect(started.mock.calls[0][0]).not.toHaveProperty(key);
+  }
   const second = await connect(sessionId, token);
   const results = await Promise.all([student, second].map(s => send(s, 'command:submit_answer', answer)));
   expect(results[0]).toEqual({ ok: true, commandId: answer.commandId, lastSequenceNumber: 4 });
   expect(results[1]).toEqual(results[0]);
-  expect(await send(student, 'command:submit_answer', { ...answer, answerId: 'b' })).toMatchObject({ error: 'COMMAND_CONFLICT' });
+  expect(await send(student, 'command:submit_answer', { ...answer, answerId: 'B' })).toMatchObject({ error: 'COMMAND_CONFLICT' });
   expect(await sync(owner, sessionId)).toMatchObject({ state: { progress: { received: 1, total: 1 } } });
   expect(progress).toHaveBeenCalledWith({ sessionId, roundNumber: 1, received: 1, total: 1 });
   second.disconnect();
   const reconnected = await connect(sessionId, token);
   const current = await sync(reconnected, sessionId);
   expect(current).toMatchObject({ state: { phase: 'ACTIVE', lastSequenceNumber: 4, answered: true } });
-  for (const key of ['progress', 'leaderboard', 'answerId', 'explanation']) expect(current).not.toHaveProperty('state.' + key);
+  for (const key of ['progress', 'leaderboard', 'answerId', 'explanation', 'challengeId', 'pattern']) expect(current).not.toHaveProperty('state.' + key);
   expect(await send(owner, 'command:end_round', end)).toMatchObject({ ok: true, lastSequenceNumber: 6 });
   expect(await send(student, 'command:submit_answer', answer)).toEqual(results[0]);
   expect(await sync(student, sessionId)).toMatchObject({ state: {
@@ -216,7 +224,7 @@ it('reloads active teams when a committed answer advances the database outside t
   await store.append({
     ...identity(sessionId), actorRole: 'STUDENT', actorId: teamId, firstSequenceNumber: 3,
     events: [
-      { type: 'AnswerSubmitted', payload: { teamId, roundNumber: 1, answerId: 'a', isCorrect: true } },
+      { type: 'AnswerSubmitted', payload: { teamId, roundNumber: 1, answerId: 'A', isCorrect: true } },
       { type: 'ScoreUpdated', payload: { teamId, roundNumber: 1, delta: 100, correctStreak: 1 } },
     ],
     projections: [
@@ -225,7 +233,7 @@ it('reloads active teams when a committed answer advances the database outside t
       { kind: 'session', phase: 'ACTIVE', currentRoundNumber: 1, teamCount: 1, expiresAt: new Date(now + 30000) },
     ],
   });
-  const result = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber: 1, answerId: 'a' });
+  const result = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber: 1, answerId: 'A' });
   expect(result).toEqual({ ok: false, error: 'ALREADY_ANSWERED' });
   expect(await store.readEvents(sessionId)).toHaveLength(4);
 });
@@ -235,7 +243,7 @@ it('blocks role and team spoofing and accepts only one answer per team across di
   const owner = await connect(sessionId, teacher);
   const student = await connect(sessionId, (await join(code)).token);
   await send(owner, 'command:start_round', identity(sessionId));
-  const answer = { ...identity(sessionId), roundNumber: 1, answerId: 'b' };
+  const answer = { ...identity(sessionId), roundNumber: 1, answerId: 'B' };
   expect(await send(student, 'command:submit_answer', { ...answer, teamId: randomUUID() }))
     .toMatchObject({ error: 'INVALID_PAYLOAD' });
   const responses = await Promise.all([answer, { ...answer, commandId: randomUUID() }]
@@ -259,7 +267,7 @@ it('emits nothing on expiry or SQL rollback and permits retry after rollback', a
   const seen = jest.fn();
   owner.onAny(seen);
   now += 30000;
-  expect(await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber: 1, answerId: 'a' }))
+  expect(await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber: 1, answerId: 'A' }))
     .toMatchObject({ error: 'ROUND_EXPIRED' });
   const end = { ...identity(sessionId), roundNumber: 1 };
   await pool.query('ALTER TABLE round_snapshots ADD CONSTRAINT force_failure CHECK (false) NOT VALID');
@@ -274,4 +282,32 @@ it('emits nothing on expiry or SQL rollback and permits retry after rollback', a
   expect(await send(owner, 'command:end_round', end)).toMatchObject({ ok: true, lastSequenceNumber: 3 });
   expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true, lastSequenceNumber: 4 });
   expect(await sync(student, sessionId)).toMatchObject({ state: { currentRoundNumber: 2, answered: false } });
+});
+
+it('plays different catalog questions and recovers the current one from events, not from memory', async () => {
+  pick.mockRestore();
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const student = await connect(sessionId, (await join(code)).token);
+  const source = app.get(RoundSource);
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  const played = new Set<string>();
+  for (const roundNumber of [1, 2, 3]) {
+    expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true });
+    const { payload } = (await store.readEvents(sessionId)).findLast(event => event.type === 'RoundStarted')!;
+    expect(payload).toMatchObject({ roundNumber, challengeVersion: 1 });
+    played.add(payload.challengeId as string);
+    const { question, solution } = source.get(payload.challengeId as string);
+    expect(await sync(student, sessionId)).toMatchObject({ state: { phase: 'ACTIVE', ...question } });
+    // Same effect as a server restart during the round.
+    (app.get(GamePipeline) as unknown as { activeTeams: Map<string, unknown> }).activeTeams.clear();
+    expect(await send(student, 'command:submit_answer', {
+      ...identity(sessionId), roundNumber, answerId: solution.answerId,
+    })).toMatchObject({ ok: true });
+    expect(await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber })).toMatchObject({ ok: true });
+    expect(await sync(student, sessionId)).toMatchObject({ state: {
+      ...solution, leaderboard: [expect.objectContaining({ score: 100 * roundNumber })],
+    } });
+  }
+  expect(played.size).toBe(3);
 });

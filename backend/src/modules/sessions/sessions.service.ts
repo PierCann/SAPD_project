@@ -152,6 +152,14 @@ export class SessionsService {
     return rows;
   }
 
+  // Server-side only: challenge ids reveal the answer. Ordered from first to latest round.
+  async playedChallenges(sessionId: string) {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT payload->>'challengeId' AS id FROM domain_events
+       WHERE session_id=$1 AND event_type='RoundStarted' ORDER BY sequence_number`, [sessionId]);
+    return rows.map(row => row.id);
+  }
+
   // Check ownership, revision and retry identity even when team projections are cached.
   async commandState(sessionId: string, user: Principal, commandId: string) {
     const { rows } = await this.pool.query<SessionState & {

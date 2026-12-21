@@ -1,28 +1,54 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { DomainError } from '../../shared/domain';
+import type { Sfida } from '../../shared/sfida';
+import { CATALOGO_SFIDE, type CatalogoSfidePort } from '../game-engine/catalogo/catalogo.port';
 import type { Challenge } from '../game-engine/challenge';
+import { challengeFactories } from '../game-engine/challenge-factories';
 
-// Replace this server-side provider when the catalog contract is available.
+// Challenge stays on the server. Question is public, solution only after the round.
+export interface PlayableRound {
+  readonly challenge: Challenge;
+  readonly question: {
+    challengeType: string; question: string; snippet: string | null; options: { id: string; text: string }[];
+  };
+  readonly solution: { answerId: string; explanation: string };
+}
+
 @Injectable()
 export class RoundSource {
   readonly durationMs = 30000;
-  readonly question = {
-    question: 'Quale pattern notifica gli iscritti a un cambiamento?',
-    snippet: 'for (const listener of listeners) listener.notify(event);',
-    options: [{ id: 'a', text: 'Observer' }, { id: 'b', text: 'Adapter' }],
-  };
-  readonly solution = {
-    answerId: 'a', explanation: 'Observer consente al soggetto di notificare gli osservatori registrati.',
-  };
-  readonly challenge: Challenge = {
-    id: 'observer-notify-v1',
-    evaluate: id => {
-      if (!this.question.options.some(option => option.id === id)) {
-        throw new DomainError('INVALID_ANSWER', 'Unknown option');
-      }
-      return { correct: Number(id === this.solution.answerId), total: 1 };
-    },
-  };
+
+  constructor(@Inject(CATALOGO_SFIDE) private readonly catalog: CatalogoSfidePort) {}
+
+  // Pick a question not used in this session. Once all are used, avoid only the last one.
+  pick(played: readonly string[]): PlayableRound {
+    const all = this.catalog.elenca();
+    const unused = all.filter(({ id }) => !played.includes(id));
+    const candidates = unused.length ? unused : all.filter(({ id }) => id !== played.at(-1));
+    if (!candidates.length) throw new DomainError('EMPTY_CATALOG', 'No challenge available');
+    return this.build(candidates[randomInt(candidates.length)]);
+  }
+
+  get(id: string): PlayableRound {
+    const question = this.catalog.trovaPerId(id);
+    if (!question) throw new DomainError('UNKNOWN_CHALLENGE', 'Challenge missing from catalog');
+    return this.build(question);
+  }
+
+  // Never expose id or pattern: both reveal the answer (e.g. "obs-001").
+  private build(source: Sfida): PlayableRound {
+    return {
+      challenge: challengeFactories[source.tipo].createChallenge(source),
+      question: {
+        challengeType: source.tipo,
+        question: source.testo,
+        snippet: source.codice?.sorgente ?? null,
+        options: source.opzioni.map(({ id, testo }) => ({ id, text: testo })),
+      },
+      solution: { answerId: source.rispostaCorrettaId, explanation: source.spiegazione },
+    };
+  }
 
   now() { return Date.now(); }
 }

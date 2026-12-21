@@ -11,8 +11,8 @@ I diagrammi UML del PDF seguiranno il modello delle slide del corso (*Design Pat
 | Pattern | Categoria | Slide | Dove | Responsabile |
 |---|---|---|---|---|
 | **Factory Method** | creazionale | 3–4 | creazione delle sfide (`game-engine`) | Andrea |
-| **Strategy** | comportamentale | 13–14 | regola di punteggio del round (`game-engine`) | Andrea |
-| **Decorator** | strutturale | 9–10 | bonus sul punteggio (`game-engine`) | Andrea |
+| **Strategy** | comportamentale | 13–14 | regola di punteggio del round (`game-engine`) | Pierpaolo |
+| **Decorator** | strutturale | 9–10 | bonus sul punteggio (`game-engine`) | Pierpaolo |
 | **Observer** | comportamentale | 11–12 | notifiche degli eventi di partita (`game-engine`, `transport`, frontend) | Pierpaolo, Pietro |
 
 I quattro pattern intervengono in momenti diversi dello stesso round:

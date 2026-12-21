@@ -4,7 +4,7 @@ Serious game web, multiplayer e in tempo reale, sui design pattern GoF. Progetto
 
 Documentazione: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/IDEE.md`](docs/IDEE.md).
 
-> **Dati di esempio.** Per il momento il frontend mostra solo dati statici di esempio: codice partita, squadre e impostazioni della lobby sono finti (`frontend/src/state/mockLobby.ts`) e non vengono salvati. Lo segnala anche l'avviso in cima a ogni pagina. Il backend per ora espone solo `GET /api/health`; i dati veri arriveranno con gli endpoint REST e Socket.IO di `docs/ARCHITECTURE.md` §6.
+> **Dati di esempio.** Per il momento il frontend mostra solo dati statici di esempio: codice partita, squadre e impostazioni della lobby sono finti (`frontend/src/state/mockLobby.ts`) e non vengono salvati. Lo segnala anche l'avviso in cima a ogni pagina. Il backend gestisce già partite, round e domande del catalogo (REST e Socket.IO, `docs/ARCHITECTURE.md` §6), ma le schermate non sono ancora collegate.
 
 ## Struttura
 

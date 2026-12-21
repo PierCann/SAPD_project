@@ -86,8 +86,8 @@ frontend/src/
 backend/src/
 ├── modules/
 │   ├── sessions/          # Autenticazione docente (argon2 + JWT), ingresso squadre e token sessione
-│   ├── game-engine/       # Dominio puro: Partita, State, Observer, Factory Method, Strategy/Decorator, Timer
-│   ├── event-store/       # Porte e Adattatori: EventStorePort, PostgresEventStoreAdapter, PartitaMemento
+│   ├── game-engine/       # Dominio puro: Game, State, Observer, Factory Method, Strategy/Decorator, Timer
+│   ├── event-store/       # Porte e Adattatori: EventStorePort, PostgresEventStoreAdapter, GameMemento
 │   ├── replay-analytics/  # Proiezioni CQRS, ReplayIterator e calcolo metriche di apprendimento
 │   └── transport/         # Adattatori di ingresso: Gateway Socket.IO (Room Pub/Sub) e Controller REST
 ├── shared/                # Tipi condivisi: Comandi, Eventi di dominio, DTO, Eccezioni di dominio
@@ -101,9 +101,9 @@ backend/src/
 Ogni comando modificante segue 5 passaggi ordinati:
 
 1. **Auth & Schema:** Il gateway verifica JWT, ruolo (`TEACHER` vs `STUDENT`), appartenenza alla sessione e valida il payload con `class-validator`.
-2. **Serializzazione & Stato:** I comandi della stessa `sessionId` vengono eseguiti sequenzialmente; `Partita` delega la validazione allo `State` attivo.
+2. **Serializzazione & Stato:** I comandi della stessa `sessionId` vengono eseguiti sequenzialmente; `Game` delega la validazione allo `State` attivo.
 3. **Transazione PostgreSQL:** Inserimento degli eventi immutabili in `domain_events` (con vincoli `UNIQUE(session_id, sequence_number)` e `UNIQUE(command_id)`) e aggiornamento delle tabelle di proiezione nella **stessa transazione**.
-4. **Aggiornamento in Memoria:** Solo dopo il commit SQL viene aggiornato lo stato in memoria dell'aggregato `Partita`.
+4. **Aggiornamento in Memoria:** Solo dopo il commit SQL viene aggiornato lo stato in memoria dell'aggregato `Game`.
 5. **ACK & Broadcast:** Il server invia l'ACK al mittente e gli `Observer` pubblicano gli aggiornamenti nelle Room Socket.IO pertinenti.
 
 ---
@@ -134,7 +134,7 @@ Ogni comando modificante segue 5 passaggi ordinati:
 
 * **Notifiche Server $\rightarrow$ Client (Pub/Sub):**
   * `event:team_joined` $\rightarrow$ Notifica l'ingresso di una nuova squadra in lobby.
-  * `event:round_started` $\rightarrow$ Invia domanda, snippet di codice, opzioni e `expiresAt` (timestamp server).
+  * `event:round_started` $\rightarrow$ Invia tipo di sfida, domanda, snippet di codice, opzioni e `expiresAt` (timestamp server). Non include id né pattern della sfida: svelerebbero la risposta.
   * `event:answer_progress` *(solo room `teacher:{sessionId}`)* $\rightarrow$ Aggiorna in tempo reale il contatore risposte ricevute.
   * `event:round_ended` $\rightarrow$ Invia soluzione corretta, spiegazione del pattern GoF e classifica aggiornata.
   * `event:session_finished` $\rightarrow$ Chiude la partita e mostra il podio finale.
@@ -145,13 +145,13 @@ Ogni comando modificante segue 5 passaggi ordinati:
 
 | Pattern GoF | Lato | Ruolo in Pattern Arena | Classi / Componenti Principali |
 | :--- | :--- | :--- | :--- |
-| **State** | Backend (+ UI mapping) | Gestisce le transizioni di fase della partita e le azioni lecite; lato frontend guida il routing delle schermate | `Partita`, `StatoPartita`, `LobbyState`, `RoundAttivoState`, `FineRoundState`, `PartitaConclusaState` |
-| **Observer** | Backend + Frontend | Disaccoppia le transizioni di dominio dall'invio WebSocket e dall'aggiornamento classifica/UI | `Partita` (Subject), `PartitaObserver`, `WebSocketRoomObserver`, `ClassificaProjectionObserver` |
+| **State** | Backend (+ UI mapping) | Gestisce le transizioni di fase della partita e le azioni lecite; lato frontend guida il routing delle schermate | `Game`, `GameState`, `LobbyState`, `ActiveRoundState`, `RoundEndedState`, `SessionFinishedState` |
+| **Observer** | Backend + Frontend | Disaccoppia le transizioni di dominio dall'invio WebSocket e dall'aggiornamento classifica/UI | `Game` (`GameSubject`), `GameObserver`, `SessionRoomObserver`, `TeacherRoomObserver` |
 | **Command** | Backend + Frontend | Incapsula ogni intenzione utente con `commandId` univoco per validazione, idempotenza e storico | `GameCommand`, `StartRoundCommand`, `SubmitAnswerCommand`, `EndRoundCommand` |
-| **Factory Method** | Backend | Istanzia le diverse tipologie di sfide GoF senza accoppiare il motore di gioco | `SfidaFactory`, `RiconosciPatternFactory`, `TrovaErroreFactory`, `RuoloClasseFactory` |
-| **Strategy (+ Decorator)** | Backend | Rende intercambiabile la formula di punteggio e componibili eventuali bonus/malus | `StrategiaPunteggio` (`PunteggioEsatto`, `PunteggioParziale`, `BonusVelocita`), `StreakBonusDecorator` |
+| **Factory Method** | Backend | Istanzia le diverse tipologie di sfide GoF senza accoppiare il motore di gioco | `ChallengeFactory`, `RecognizePatternFactory`, `FindBugFactory`, `ClassRoleFactory` |
+| **Strategy (+ Decorator)** | Backend | Rende intercambiabile la formula di punteggio e componibili eventuali bonus/malus | `ScoringStrategy` (`ExactScoring`, `PartialScoring`, `SpeedBonusScoring`), `StreakBonusDecorator`, `FirstCorrectBonusDecorator` |
 | **Iterator** | Backend + Frontend | Permette al docente di navigare avanti, indietro o per salto nello stream del replay | `ReplayIterator` (`next()`, `previous()`, `hasNext()`, `seek(seq)`) |
-| **Memento / Adapter** | Backend | `Memento`: snapshot a ogni fine round per `seek()` veloce nel replay. `Adapter`: incapsula driver `pg` dietro `EventStorePort` | `PartitaMemento`, `SnapshotCaretaker`, `PostgresEventStoreAdapter` |
+| **Memento / Adapter** | Backend | `Memento`: snapshot a ogni fine round per `seek()` veloce nel replay. `Adapter`: incapsula driver `pg` dietro `EventStorePort` | `GameMemento`, `SnapshotCaretaker`, `PostgresEventStoreAdapter` |
 
 ---
 

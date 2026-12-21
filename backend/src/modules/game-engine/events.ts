@@ -7,7 +7,7 @@ type EventOf<Name extends string, Payload> = DomainEvent & {
 
 export type TeamJoined = EventOf<'TeamJoined', { teamId: string; teamName: string }>;
 export type RoundStarted = EventOf<'RoundStarted', {
-  roundNumber: number; challengeId: string; expiresAt: number;
+  roundNumber: number; challengeId: string; challengeVersion?: number; expiresAt: number;
 }>;
 export type AnswerSubmitted = EventOf<'AnswerSubmitted', {
   roundNumber: number; teamId: string; answerId: string; isCorrect: boolean;

@@ -19,4 +19,5 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3000
-CMD ["node", "dist/main.js"]
+# schema.sql si può rilanciare: crea solo ciò che manca. Se fallisce il server non parte.
+CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/main.js"]
