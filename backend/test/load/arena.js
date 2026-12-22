@@ -52,6 +52,9 @@ export default function ({ sessionId, tokens }) {
   try {
     ws.connect(base.replace(/^http/, 'ws') + '/socket.io/?EIO=4&transport=websocket', {}, socket => {
       function send(name, data = {}) {
+        if (name === 'start_round' && __ENV.CONFIGURED === '1') {
+          data = { challengeType: 'TROVA_ERRORE', scoringRule: 'SPEED_BONUS', streakBonus: true, firstCorrectBonus: true };
+        }
         const body = { sessionId, commandId: crypto.randomUUID(), ...data };
         pending.set(++id, { start: Date.now(), commandId: body.commandId });
         socket.send('42' + id + JSON.stringify(['command:' + name, body]));
@@ -72,7 +75,7 @@ export default function ({ sessionId, tokens }) {
           const key = Number(frame.slice(2, pos));
           const sample = pending.get(key);
           const [result] = JSON.parse(frame.slice(pos));
-          if (!sample || !result.ok || result.commandId !== sample.commandId ||
+          if (!sample || !result.ok || (teacher ? result.commandId !== sample.commandId : 'commandId' in result) ||
               !Number.isFinite(result.queueMs) || !Number.isFinite(result.validationMs)) return reject();
           pending.delete(key);
           validation.add(result.validationMs);

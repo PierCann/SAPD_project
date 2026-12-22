@@ -1,3 +1,4 @@
+import type { RoundStarted } from '../game-engine/events';
 import {
   ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException,
 } from '@nestjs/common';
@@ -26,7 +27,7 @@ export interface TeamRow {
 
 export interface PreviousCommand {
   type: string; actor: string; role: string; session: string;
-  payload: { roundNumber: number; answerId?: string }; last: number; finished: boolean;
+  payload: Partial<RoundStarted['payload']> & { roundNumber: number; answerId?: string }; last: number; finished: boolean;
 }
 
 const stateSql = `SELECT s.id AS "sessionId", p.phase, p.current_round_number AS "currentRoundNumber",
@@ -150,6 +151,13 @@ export class SessionsService {
   async teams(state: SessionState) {
     const { rows } = await this.pool.query<TeamRow>(teamsSql, [state.sessionId, state.currentRoundNumber]);
     return rows;
+  }
+
+  async latestStart(sessionId: string) {
+    const { rows } = await this.pool.query<{ payload: RoundStarted['payload'] }>(
+      `SELECT payload FROM domain_events WHERE session_id=$1 AND event_type='RoundStarted'
+       ORDER BY sequence_number DESC LIMIT 1`, [sessionId]);
+    return rows[0]?.payload;
   }
 
   // Server-side only: challenge ids reveal the answer. Ordered from first to latest round.

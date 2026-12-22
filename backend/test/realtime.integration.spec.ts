@@ -30,8 +30,9 @@ let pick: jest.SpyInstance;
 const sockets: Socket[] = [];
 const api = () => request(app.getHttpServer());
 
+const config = validateConfig({ DATABASE_URL: url.href, JWT_SECRET: randomUUID(), LOG_LEVEL: 'silent' });
+
 beforeAll(async () => {
-  const config = validateConfig({ DATABASE_URL: url.href, JWT_SECRET: randomUUID(), LOG_LEVEL: 'silent' });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] }).compile();
   app = moduleRef.createNestApplication();
   configureApp(app);
@@ -186,7 +187,7 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   }
   const second = await connect(sessionId, token);
   const results = await Promise.all([student, second].map(s => send(s, 'command:submit_answer', answer)));
-  expect(results[0]).toEqual({ ok: true, commandId: answer.commandId, lastSequenceNumber: 4 });
+  expect(results[0]).toEqual({ ok: true, lastSequenceNumber: 4 });
   expect(results[1]).toEqual(results[0]);
   expect(await send(student, 'command:submit_answer', { ...answer, answerId: 'B' })).toMatchObject({ error: 'COMMAND_CONFLICT' });
   expect(await sync(owner, sessionId)).toMatchObject({ state: { progress: { received: 1, total: 1 } } });
@@ -310,4 +311,115 @@ it('plays different catalog questions and recovers the current one from events, 
     } });
   }
   expect(played.size).toBe(3);
+});
+
+it('validates settings and replays configured scores after cache loss without leaking catalog data', async () => {
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const student = await connect(sessionId, (await join(code)).token);
+  const messages: unknown[] = [];
+  student.onAny((_, data) => messages.push(data));
+  for (const bad of [{ scoringRule: 'FAST' }, { challengeType: null }, { streakBonus: 1 },
+    { firstCorrectBonus: 'true' }, { durationMs: 42 }]) {
+    expect(await send(owner, 'command:start_round', { ...identity(sessionId), ...bad }))
+      .toMatchObject({ error: 'INVALID_PAYLOAD' });
+  }
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  for (const [index, challengeType] of ['RUOLO_CLASSE', 'TROVA_ERRORE', 'RICONOSCI_PATTERN'].entries()) {
+    const roundNumber = index + 1;
+    const config = { challengeType, scoringRule: ['PARTIAL', 'EXACT', 'SPEED_BONUS'][index],
+      streakBonus: true, firstCorrectBonus: true };
+    const start = { ...identity(sessionId), ...config };
+    expect(await send(owner, 'command:start_round', start)).toMatchObject({ ok: true });
+    expect(await send(owner, 'command:start_round', { ...start, streakBonus: false }))
+      .toMatchObject({ error: 'COMMAND_CONFLICT' });
+    const pipeline = app.get(GamePipeline);
+    pipeline['activeTeams'].clear();
+    const current = await sync(student, sessionId);
+    expect(current).toMatchObject({ state: config });
+    messages.push(current);
+    const payload = (await store.readEvents(sessionId)).at(-1)!.payload;
+    expect(payload).toMatchObject({ ...config, challengeId: expect.any(String), challengeVersion: 1 });
+    const answerId = app.get(RoundSource).get(String(payload.challengeId)).solution.answerId;
+    const ack = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber, answerId });
+    expect(ack).toMatchObject({ ok: true });
+    messages.push(ack);
+    await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber });
+    messages.push(await sync(student, sessionId));
+    expect(JSON.stringify(messages)).not.toContain(payload.challengeId);
+  }
+  const events = await store.readEvents(sessionId);
+  const snapshots = await store.readSnapshots(sessionId, events.length);
+  for (const checkpoints of [[], snapshots]) {
+    expect(new ReplayIterator(sessionId, events, checkpoints).seek(events.length).leaderboard[0].score).toBe(470);
+  }
+  messages.push((await replay(sessionId, teacher).expect(200)).body);
+  expect(JSON.stringify(messages)).not.toMatch(/challengeId|catalogEntry|commandId|obs-001/);
+});
+
+it('recovers remaining and overdue deadlines once and cancels manual and final closures', async () => {
+  const { sessionId } = await room();
+  const owner = await connect(sessionId, teacher);
+  const pipeline = app.get(GamePipeline);
+  const timers = pipeline['timers'];
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  for (const roundNumber of [1, 2, 3]) {
+    expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true });
+    expect(timers.has(sessionId)).toBe(true);
+    if (roundNumber === 1) {
+      now += 29950;
+      await pipeline.recoverTimers();
+      expect(timers.has(sessionId)).toBe(true);
+      const ended = new Promise(resolve => owner.once('event:round_ended', resolve));
+      now += 50;
+      expect(await ended).toMatchObject({ roundNumber });
+    } else {
+      if (roundNumber === 2) {
+        now += 30001;
+        await pipeline.recoverTimers();
+      }
+      await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber, final: roundNumber === 3 });
+      await sync(owner, sessionId);
+    }
+    expect(timers.has(sessionId)).toBe(false);
+    expect(await store.getByRound(sessionId, roundNumber)).toBeTruthy();
+  }
+  const events = await store.readEvents(sessionId);
+  expect(events.filter(e => e.type === 'RoundEnded')).toHaveLength(3);
+  expect(events.at(-1)?.type).toBe('SessionFinished');
+});
+
+it('restores a configured round on a fresh Nest instance and expires it without a teacher', async () => {
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const { token } = await join(code);
+  const options = { scoringRule: 'SPEED_BONUS', firstCorrectBonus: true };
+  expect(await send(owner, 'command:start_round', { ...identity(sessionId), ...options })).toMatchObject({ ok: true });
+  const old = app.get(GamePipeline);
+  owner.disconnect();
+  await app.close();
+  expect(old['timers'].size).toBe(0);
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] }).compile();
+  app = moduleRef.createNestApplication();
+  configureApp(app);
+  pool = app.get(Pool);
+  const source = app.get(RoundSource);
+  const lookup = jest.spyOn(source, 'get');
+  now += 28000;
+  jest.spyOn(source, 'now').mockImplementation(() => now);
+  await app.init();
+  await app.get(GamePipeline).recoverTimers();
+  await app.listen(0, '127.0.0.1');
+  address = await app.getUrl();
+  const student = await connect(sessionId, token);
+  expect(await sync(student, sessionId)).toMatchObject({ state: options });
+  const store = app.get<EventStorePort>(EVENT_STORE);
+  const entry = (await store.readEvents(sessionId)).at(-1)!.payload.catalogEntry as { rispostaCorrettaId: string };
+  const ended = new Promise(resolve => student.once('event:round_ended', resolve));
+  expect(await send(student, 'command:submit_answer', {
+    ...identity(sessionId), roundNumber: 1, answerId: entry.rispostaCorrettaId,
+  })).toMatchObject({ ok: true });
+  now += 2000;
+  expect(await ended).toMatchObject({ leaderboard: [expect.objectContaining({ score: 132 })] });
+  expect(lookup).not.toHaveBeenCalled();
 });

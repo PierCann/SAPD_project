@@ -1,3 +1,5 @@
+import { settings, type Settings } from '../game-engine/scoring';
+import type { RoundStarted } from '../game-engine/events';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { DomainError } from '../../shared/domain';
@@ -8,9 +10,11 @@ import { challengeFactories } from '../game-engine/challenge-factories';
 
 // Challenge stays on the server. Question is public, solution only after the round.
 export interface PlayableRound {
+  readonly catalogEntry: Sfida;
+  readonly settings: Settings;
   readonly challenge: Challenge;
   readonly question: {
-    challengeType: string; question: string; snippet: string | null; options: { id: string; text: string }[];
+    challengeType: Sfida['tipo']; question: string; snippet: string | null; options: { id: string; text: string }[];
   };
   readonly solution: { answerId: string; explanation: string };
 }
@@ -22,10 +26,10 @@ export class RoundSource {
   constructor(@Inject(CATALOGO_SFIDE) private readonly catalog: CatalogoSfidePort) {}
 
   // Pick a question not used in this session. Once all are used, avoid only the last one.
-  pick(played: readonly string[]): PlayableRound {
-    const all = this.catalog.elenca();
+  pick(played: readonly string[], tipo?: Sfida['tipo']): PlayableRound {
+    const all = this.catalog.elenca({ tipo });
     const unused = all.filter(({ id }) => !played.includes(id));
-    const candidates = unused.length ? unused : all.filter(({ id }) => id !== played.at(-1));
+    const candidates = unused.length ? unused : all.length === 1 ? all : all.filter(({ id }) => id !== played.at(-1));
     if (!candidates.length) throw new DomainError('EMPTY_CATALOG', 'No challenge available');
     return this.build(candidates[randomInt(candidates.length)]);
   }
@@ -36,9 +40,19 @@ export class RoundSource {
     return this.build(question);
   }
 
+  restore(payload: RoundStarted['payload']) {
+    const round = payload.catalogEntry ? this.build(payload.catalogEntry) : this.get(payload.challengeId);
+    if (round.challenge.id !== payload.challengeId ||
+        (payload.challengeVersion !== undefined && round.challenge.version !== payload.challengeVersion)) {
+      throw new DomainError('UNKNOWN_CHALLENGE', 'Catalog revision unavailable');
+    }
+    return { ...round, settings: settings(payload) };
+  }
+
   // Never expose id or pattern: both reveal the answer (e.g. "obs-001").
   private build(source: Sfida): PlayableRound {
     return {
+      catalogEntry: source, settings: settings({}),
       challenge: challengeFactories[source.tipo].createChallenge(source),
       question: {
         challengeType: source.tipo,

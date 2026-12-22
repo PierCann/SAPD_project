@@ -1,3 +1,4 @@
+import type { RoundDetails } from './events';
 import { DomainError, type GameCommand as CommandIdentity } from '../../shared/domain';
 import type { Challenge } from './challenge';
 import type { Game } from './game';
@@ -23,7 +24,7 @@ abstract class Command implements CommandIdentity {
 export class StartRoundCommand extends Command {
   readonly action = 'start';
   constructor(identity: CommandIdentity, readonly challenge: Challenge,
-    readonly durationMs: number, readonly strategy?: ScoringStrategy) {
+    readonly durationMs: number, readonly strategy?: ScoringStrategy, readonly details?: RoundDetails) {
     super(identity);
   }
 }

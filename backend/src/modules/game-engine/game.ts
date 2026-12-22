@@ -33,7 +33,7 @@ export class Game implements GameSubject {
     phase: string; currentRoundNumber: number; expiresAt: Date | null;
   }, teams: readonly {
     teamId: string; correctStreak: number; answered: boolean; correct: boolean;
-  }[], challenge: Challenge | undefined, clock: () => number) {
+  }[], challenge: Challenge | undefined, clock: () => number, round = new Round()) {
     const game = new Game(id, clock);
     game.number = state.currentRoundNumber;
     switch (state.phase) {
@@ -42,7 +42,7 @@ export class Game implements GameSubject {
         if (!state.expiresAt) throw new DomainError('INVALID_STATE', 'Missing deadline');
         if (!challenge) throw new DomainError('INVALID_STATE', 'Missing challenge');
         game.state = new ActiveRoundState();
-        game.active = { challenge, round: new Round(), expiresAt: state.expiresAt.getTime(),
+        game.active = { challenge, round, expiresAt: state.expiresAt.getTime(),
           hasCorrect: teams.some(team => team.correct) };
         break;
       case 'ROUND_ENDED': game.state = new RoundEndedState(); break;
@@ -117,7 +117,7 @@ export class Game implements GameSubject {
       }
       const roundNumber = this.number + 1;
       return decide([{ sessionId, type: 'RoundStarted',
-        payload: { roundNumber, challengeId: challenge.id,
+        payload: { ...command.details, roundNumber, challengeId: challenge.id,
           ...(challenge.version !== undefined && { challengeVersion: challenge.version }), expiresAt } }], () => {
         this.number = roundNumber;
         this.active = { challenge, round: new Round(strategy), expiresAt, hasCorrect: false };

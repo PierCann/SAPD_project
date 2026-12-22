@@ -1,4 +1,6 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Round, settings, strategyFor } from '../game-engine/scoring';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Pool } from 'pg';
 import type { Server } from 'socket.io';
 import { DomainError } from '../../shared/domain';
@@ -40,8 +42,8 @@ export class GamePipeline {
 
   // Resolve the question from committed events, so a restart keeps the current round.
   private async currentRound(sessionId: string) {
-    const id = (await this.sessions.playedChallenges(sessionId)).at(-1);
-    return id === undefined ? undefined : this.source.get(id);
+    const payload = await this.sessions.latestStart(sessionId);
+    return payload && this.source.restore(payload);
   }
 
   private async publish(game: Game, events: readonly GameEvent[], user: Principal, round?: PlayableRound) {
@@ -73,7 +75,9 @@ export class GamePipeline {
   private previous(message: Write, user: Principal, row: PreviousCommand | null) {
     const { sessionId } = message.body;
     if (!row) return;
-    const matches = message.name === 'command:start_round' ? row.type === 'RoundStarted'
+    const matches = message.name === 'command:start_round' ? row.type === 'RoundStarted' &&
+        row.payload.requestedType === message.body.challengeType &&
+        JSON.stringify(settings(row.payload)) === JSON.stringify(settings(message.body))
       : message.name === 'command:end_round' ? row.type === 'RoundEnded' &&
         row.payload.roundNumber === message.body.roundNumber && row.finished === !!message.body.final
       : row.type === 'AnswerSubmitted' && row.payload.roundNumber === message.body.roundNumber &&
@@ -82,6 +86,57 @@ export class GamePipeline {
       throw new DomainError('COMMAND_CONFLICT', 'Conflicting retry');
     }
     return row.last;
+  }
+
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  private stopped = false;
+
+  onModuleDestroy() {
+    this.stopped = true;
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+  }
+
+  private cancel(sessionId: string) {
+    clearTimeout(this.timers.get(sessionId));
+    this.timers.delete(sessionId);
+  }
+
+  async recoverTimers() {
+    const { rows } = await this.pool.query<{
+      id: string; teacher_id: string; current_round_number: number; expires_at: Date;
+    }>(`SELECT s.id,s.teacher_id,p.current_round_number,p.expires_at
+       FROM sessions s JOIN session_projections p ON p.session_id=s.id WHERE p.phase='ACTIVE'`);
+    for (const row of rows) {
+      this.schedule(row.id, row.teacher_id, row.current_round_number, row.expires_at.getTime());
+    }
+  }
+
+  private schedule(sessionId: string, teacherId: string, roundNumber: number, deadline: number) {
+    this.cancel(sessionId);
+    if (this.stopped) return;
+    const timer = setTimeout(() => {
+      if (this.timers.get(sessionId) !== timer) return;
+      this.timers.delete(sessionId);
+      // A stable UUID with the same format as client command keys.
+      const hex = createHash('sha256').update('timeout/' + teacherId + '/' + sessionId + '/' + roundNumber).digest('hex');
+      const commandId = [hex.slice(0, 8), hex.slice(8, 12), '4' + hex.slice(13, 16),
+        '8' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
+      void this.queue.run(sessionId, async () => {
+        if (this.stopped) return;
+        try {
+          await this.execute({ name: 'command:end_round', body: { sessionId, commandId, roundNumber } },
+            { role: 'TEACHER', sub: teacherId }, () => {}, true);
+        } catch (error) {
+          if (error instanceof NotFoundException) return;
+          Logger.error('Automatic round closure failed', 'GamePipeline');
+          if (!(error instanceof DomainError)) {
+            this.schedule(sessionId, teacherId, roundNumber, this.source.now() + 2000);
+          }
+        }
+      });
+    }, Math.max(0, deadline - this.source.now()));
+    this.timers.set(sessionId, timer.unref());
   }
 
   run(message: Message, token: string, ack: Ack) {
@@ -97,88 +152,105 @@ export class GamePipeline {
         return ack({ ok: true, state: {
           ...state, expiresAt: state.expiresAt?.getTime() ?? null,
           teams: teams.map(({ teamId, teamName }) => ({ teamId, teamName })),
-          ...(active && round?.question),
+          ...(active && round?.settings), ...(active && round?.question),
           ...(closed && { ...round?.solution, leaderboard: ranking(teams) }),
           ...(state.phase === 'SESSION_FINISHED' && { podium: ranking(teams).slice(0, 3) }),
           ...(user.role === 'TEACHER' ? { progress: progress(teams) }
             : { answered: teams.some(t => t.teamId === user.teamId && t.answered) }),
         } });
       }
-      this.auth.requireRole(user, message.name === 'command:submit_answer' ? 'STUDENT' : 'TEACHER');
-      const { commandId } = message.body;
-      const success = (lastSequenceNumber: number) => ack({ ok: true, commandId, lastSequenceNumber });
-      const { state, previous: retry } = await this.sessions.commandState(sessionId, user, commandId);
-      const previous = this.previous(message, user, retry);
-      if (previous !== undefined) return success(previous);
-
-      // Only answers use this view. Closing the round always loads the sorted SQL ranking.
-      const cached = this.activeTeams.get(sessionId);
-      if (cached && cached.sequence !== state.lastSequenceNumber) this.activeTeams.delete(sessionId);
-      const fresh = state.phase === 'ACTIVE' && cached?.sequence === state.lastSequenceNumber ? cached : undefined;
-      const teams = message.name === 'command:submit_answer' && fresh ? fresh.rows : await this.sessions.teams(state);
-      const current = fresh?.round ?? (state.phase === 'ACTIVE' ? await this.currentRound(sessionId) : undefined);
-      const game = Game.restore(sessionId, state, teams, current?.challenge, () => this.source.now());
-      const next = message.name === 'command:start_round' && !current
-        ? this.source.pick(await this.sessions.playedChallenges(sessionId)) : current;
-      const command = message.name === 'command:start_round'
-        ? new StartRoundCommand(message.body, next!.challenge, this.source.durationMs)
-        : message.name === 'command:end_round'
-          ? new EndRoundCommand(message.body, message.body.roundNumber, message.body.final)
-          : new SubmitAnswerCommand(message.body, message.body.roundNumber, user.sub, message.body.answerId);
-      const decision = command.execute(game);
-      const [first, second] = decision.events;
-      const last = state.lastSequenceNumber + decision.events.length;
-      const projections: ProjectionUpdate[] = [];
-      let snapshot: GameMemento | undefined;
-      let phase = state.phase;
-      let round = state.currentRoundNumber;
-      let expiresAt = state.expiresAt;
-      if (first.type === 'RoundStarted') {
-        phase = 'ACTIVE';
-        round = first.payload.roundNumber;
-        expiresAt = new Date(first.payload.expiresAt);
-      } else if (first.type === 'RoundEnded') {
-        phase = second ? 'SESSION_FINISHED' : 'ROUND_ENDED';
-        expiresAt = null;
-        snapshot = new GameMemento(sessionId, round, last, {
-          phase, currentRoundNumber: round, lastSequenceNumber: last, leaderboard: ranking(teams),
-        });
-      } else if (first.type === 'AnswerSubmitted' && second?.type === 'ScoreUpdated') {
-        const team = teams.find(t => t.teamId === user.sub);
-        if (!team) throw new DomainError('UNKNOWN_TEAM', 'Missing team');
-        const { delta, correctStreak } = second.payload;
-        projections.push({ kind: 'answer', teamId: user.sub, roundNumber: round,
-          isCorrect: first.payload.isCorrect, pointsEarned: delta },
-        { kind: 'score', teamId: user.sub, teamName: team.teamName, delta, correctStreak });
-      } else throw new DomainError('INVALID_EVENTS', 'Unexpected decision');
-      if (phase !== state.phase) projections.push({ kind: 'phase', phase, roundNumber: round });
-      projections.push({ kind: 'session', phase, currentRoundNumber: round, teamCount: state.teamCount, expiresAt });
-      const result = await this.store.append({
-        commandId, sessionId, actorId: user.sub, actorRole: user.role,
-        firstSequenceNumber: state.lastSequenceNumber + 1, events: decision.events, projections, snapshot,
-      });
-      if (result.status === 'duplicate') {
-        const stored = await this.sessions.commandState(sessionId, user, commandId);
-        const original = this.previous(message, user, stored.previous);
-        if (original === undefined) throw new DomainError('COMMAND_CONFLICT', 'Missing original');
-        return success(original);
-      }
-      decision.apply();
-      if (first.type === 'AnswerSubmitted' && second?.type === 'ScoreUpdated') {
-        const { delta, correctStreak } = second.payload;
-        const updated = teams.map(team => team.teamId === user.sub ? {
-          ...team, answered: true, correct: first.payload.isCorrect, correctStreak,
-          score: team.score + delta, lastRoundDelta: delta,
-        } : team);
-        if (current) this.remember(sessionId, last, updated, current);
-        success(last);
-        game.addObserver(new TeacherRoomObserver(this.io, updated));
-        for (const event of decision.events) game.notifyAll(event);
-      } else {
-        this.activeTeams.delete(sessionId);
-        success(last);
-        await this.publish(game, decision.events, user, next);
-      }
+      return this.execute(message, user, ack);
     });
+  }
+
+  private async execute(message: Write, user: Principal, ack: Ack, automatic = false) {
+    const { sessionId } = message.body;
+    this.auth.requireRole(user, message.name === 'command:submit_answer' ? 'STUDENT' : 'TEACHER');
+    const { commandId } = message.body;
+    const success = (lastSequenceNumber: number) => ack({ ok: true, ...(user.role === 'TEACHER' && { commandId }), lastSequenceNumber });
+    const { state, previous: retry } = await this.sessions.commandState(sessionId, user, commandId);
+    if (automatic && message.name === 'command:end_round') {
+      if (state.phase !== 'ACTIVE' || state.currentRoundNumber !== message.body.roundNumber) return;
+      if (state.expiresAt && state.expiresAt.getTime() > this.source.now()) {
+        return this.schedule(sessionId, user.sub, state.currentRoundNumber, state.expiresAt.getTime());
+      }
+    }
+    const previous = this.previous(message, user, retry);
+    if (previous !== undefined) return success(previous);
+
+    // Only answers use this view. Closing the round always loads the sorted SQL ranking.
+    const cached = this.activeTeams.get(sessionId);
+    if (cached && cached.sequence !== state.lastSequenceNumber) this.activeTeams.delete(sessionId);
+    const fresh = state.phase === 'ACTIVE' && cached?.sequence === state.lastSequenceNumber ? cached : undefined;
+    const teams = message.name === 'command:submit_answer' && fresh ? fresh.rows : await this.sessions.teams(state);
+    const current = fresh?.round ?? (state.phase === 'ACTIVE' ? await this.currentRound(sessionId) : undefined);
+    const game = Game.restore(sessionId, state, teams, current?.challenge, () => this.source.now(),
+      current && new Round(strategyFor(current.settings)));
+    const next = message.name === 'command:start_round' && !current
+      ? { ...this.source.pick(await this.sessions.playedChallenges(sessionId), message.body.challengeType),
+          settings: settings(message.body) } : current;
+    const command = message.name === 'command:start_round'
+      ? new StartRoundCommand(message.body, next!.challenge, this.source.durationMs,
+        strategyFor(next!.settings), { ...next!.settings, challengeType: next!.question.challengeType,
+          requestedType: message.body.challengeType, catalogEntry: next!.catalogEntry })
+      : message.name === 'command:end_round'
+        ? new EndRoundCommand(message.body, message.body.roundNumber, message.body.final)
+        : new SubmitAnswerCommand(message.body, message.body.roundNumber, user.sub, message.body.answerId);
+    const decision = command.execute(game);
+    const [first, second] = decision.events;
+    const last = state.lastSequenceNumber + decision.events.length;
+    const projections: ProjectionUpdate[] = [];
+    let snapshot: GameMemento | undefined;
+    let phase = state.phase;
+    let round = state.currentRoundNumber;
+    let expiresAt = state.expiresAt;
+    if (first.type === 'RoundStarted') {
+      phase = 'ACTIVE';
+      round = first.payload.roundNumber;
+      expiresAt = new Date(first.payload.expiresAt);
+    } else if (first.type === 'RoundEnded') {
+      phase = second ? 'SESSION_FINISHED' : 'ROUND_ENDED';
+      expiresAt = null;
+      snapshot = new GameMemento(sessionId, round, last, {
+        phase, currentRoundNumber: round, lastSequenceNumber: last, leaderboard: ranking(teams),
+      });
+    } else if (first.type === 'AnswerSubmitted' && second?.type === 'ScoreUpdated') {
+      const team = teams.find(t => t.teamId === user.sub);
+      if (!team) throw new DomainError('UNKNOWN_TEAM', 'Missing team');
+      const { delta, correctStreak } = second.payload;
+      projections.push({ kind: 'answer', teamId: user.sub, roundNumber: round,
+        isCorrect: first.payload.isCorrect, pointsEarned: delta },
+      { kind: 'score', teamId: user.sub, teamName: team.teamName, delta, correctStreak });
+    } else throw new DomainError('INVALID_EVENTS', 'Unexpected decision');
+    if (phase !== state.phase) projections.push({ kind: 'phase', phase, roundNumber: round });
+    projections.push({ kind: 'session', phase, currentRoundNumber: round, teamCount: state.teamCount, expiresAt });
+    const result = await this.store.append({
+      commandId, sessionId, actorId: user.sub, actorRole: user.role,
+      firstSequenceNumber: state.lastSequenceNumber + 1, events: decision.events, projections, snapshot,
+    });
+    if (result.status === 'duplicate') {
+      const stored = await this.sessions.commandState(sessionId, user, commandId);
+      const original = this.previous(message, user, stored.previous);
+      if (original === undefined) throw new DomainError('COMMAND_CONFLICT', 'Missing original');
+      return success(original);
+    }
+    decision.apply();
+    if (first.type === 'AnswerSubmitted' && second?.type === 'ScoreUpdated') {
+      const { delta, correctStreak } = second.payload;
+      const updated = teams.map(team => team.teamId === user.sub ? {
+        ...team, answered: true, correct: first.payload.isCorrect, correctStreak,
+        score: team.score + delta, lastRoundDelta: delta,
+      } : team);
+      if (current) this.remember(sessionId, last, updated, current);
+      success(last);
+      game.addObserver(new TeacherRoomObserver(this.io, updated));
+      for (const event of decision.events) game.notifyAll(event);
+    } else {
+      this.activeTeams.delete(sessionId);
+      if (first.type === 'RoundStarted') this.schedule(sessionId, user.sub, round, first.payload.expiresAt);
+      else this.cancel(sessionId);
+      success(last);
+      await this.publish(game, decision.events, user, next);
+    }
   }
 }

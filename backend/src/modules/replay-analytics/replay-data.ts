@@ -27,7 +27,10 @@ export class ReplayQueryHandler {
     // Never return command keys (including join retries) or actor metadata.
     return {
       sessionId,
-      events: facts.map(({ sequenceNumber, type, payload, occurredAt }) => ({ sequenceNumber, type, payload, occurredAt })),
+      events: facts.map(({ sequenceNumber, type, payload, occurredAt }) => {
+        const { challengeId, catalogEntry, requestedType, ...visible } = payload;
+        return { sequenceNumber, type, payload: visible, occurredAt };
+      }),
       snapshots: snapshots.map(({ roundNumber, sequenceNumber, state }) => ({ roundNumber, sequenceNumber, state })),
       statistics: { teamCount: state.leaderboard.length, rounds },
     };

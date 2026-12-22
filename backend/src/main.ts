@@ -1,3 +1,4 @@
+import { GamePipeline } from './modules/transport/game-pipeline';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
@@ -19,6 +20,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule.register(config), { bufferLogs: true });
   configureApp(app);
   app.enableShutdownHooks();
+  await app.init();
+  await app.get(GamePipeline).recoverTimers();
   await app.listen(config.port);
 }
 

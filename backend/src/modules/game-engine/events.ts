@@ -1,4 +1,13 @@
 import type { DomainEvent } from '../../shared/domain';
+import type { Sfida } from '../../shared/sfida';
+import type { Settings } from './scoring';
+
+type JsonShape<T> = T extends object ? { [K in keyof T]: JsonShape<T[K]> } : T;
+export interface RoundDetails extends Settings {
+  challengeType: Sfida['tipo'];
+  requestedType?: Sfida['tipo'];
+  catalogEntry: JsonShape<Sfida>;
+}
 
 type EventOf<Name extends string, Payload> = DomainEvent & {
   readonly type: Name;
@@ -6,7 +15,7 @@ type EventOf<Name extends string, Payload> = DomainEvent & {
 };
 
 export type TeamJoined = EventOf<'TeamJoined', { teamId: string; teamName: string }>;
-export type RoundStarted = EventOf<'RoundStarted', {
+export type RoundStarted = EventOf<'RoundStarted', Partial<RoundDetails> & {
   roundNumber: number; challengeId: string; challengeVersion?: number; expiresAt: number;
 }>;
 export type AnswerSubmitted = EventOf<'AnswerSubmitted', {

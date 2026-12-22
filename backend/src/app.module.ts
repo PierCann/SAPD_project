@@ -16,7 +16,7 @@ import { EventStoreModule } from './modules/event-store/event-store.module';
 import { AppConfig } from './config';
 import { HealthController } from './modules/transport/health.controller';
 
-const sensitive = ['password', 'authorization', 'token', 'jwt', 'secret'];
+const sensitive = ['password', 'authorization', 'token', 'jwt', 'secret', 'commandId', 'challengeId', 'catalogEntry'];
 export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]);
 
 @Module({

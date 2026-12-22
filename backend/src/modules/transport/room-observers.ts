@@ -27,7 +27,7 @@ export class SessionRoomObserver implements GameObserver {
       case 'RoundStarted':
         // The challenge id would reveal the answer.
         room.emit('event:round_started', { ...meta, roundNumber: event.payload.roundNumber,
-          expiresAt: event.payload.expiresAt, ...this.round?.question });
+          expiresAt: event.payload.expiresAt, ...this.round?.settings, ...this.round?.question });
         break;
       case 'RoundEnded':
         room.emit('event:round_ended', { ...meta, ...event.payload, ...this.round?.solution,

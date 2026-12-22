@@ -6,7 +6,7 @@ const logs = result.stdout;
 for (const key of ['QA_PASSWORD', 'QA_SECRET', 'QA_DB']) {
   if (!process.env[key] || logs.includes(process.env[key])) throw new Error('Check ' + key);
 }
-if (/password|argon2|authorization|cookie|private-marker|JWT_SECRET|Bearer\s|eyJ[\w-]+\.|handshake|commandId|postgres(?:ql)?:\/\//i.test(logs))
+if (/password|argon2|authorization|cookie|private-marker|JWT_SECRET|Bearer\s|eyJ[\w-]+\.|handshake|commandId|challengeId|catalogEntry|\b[a-z]{2,3}-\d{3}\b|postgres(?:ql)?:\/\//i.test(logs))
   throw new Error('Sensitive log marker');
 const uuid = '[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}';
 const stripped = logs.replace(new RegExp('/api/sessions/' + uuid + '/', 'gi'), '');

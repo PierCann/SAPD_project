@@ -1,18 +1,26 @@
+import { TIPI_SFIDA, type TipoSfida } from '../../shared/sfida';
+import { rules, type Settings } from '../game-engine/scoring';
 import { plainToInstance } from 'class-transformer';
-import { IsBoolean, IsInt, IsString, IsUUID, Length, Min, validateSync, ValidateIf } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, Min, validateSync, ValidateIf } from 'class-validator';
 import { DomainError } from '../../shared/domain';
 
 class SessionDto {
   @IsUUID('4') sessionId!: string;
 }
-class StartDto extends SessionDto {
+class WriteDto extends SessionDto {
   @IsUUID('4') commandId!: string;
 }
-class EndDto extends StartDto {
+class StartDto extends WriteDto {
+  @ValidateIf((_, v) => v !== undefined) @IsIn(TIPI_SFIDA) challengeType?: TipoSfida;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(rules) scoringRule?: Settings['scoringRule'];
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() streakBonus?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean() firstCorrectBonus?: boolean;
+}
+class EndDto extends WriteDto {
   @IsInt() @Min(1) roundNumber!: number;
   @ValidateIf((_, value) => value !== undefined) @IsBoolean() final?: boolean;
 }
-class AnswerDto extends StartDto {
+class AnswerDto extends WriteDto {
   @IsInt() @Min(1) roundNumber!: number;
   @IsString() @Length(1, 128) answerId!: string;
 }
@@ -27,7 +35,7 @@ export const messages = {
   'session:sync': SyncDto,
 };
 export type Message = { [K in keyof typeof messages]: { name: K; body: InstanceType<typeof messages[K]> } }[keyof typeof messages];
-export type Ack = (result: { ok: true; commandId: string; lastSequenceNumber: number } |
+export type Ack = (result: { ok: true; commandId?: string; lastSequenceNumber: number } |
   { ok: true; state: object } | { ok: false; error: string }) => void;
 
 export function parseMessage(name: Message['name'], raw: unknown): Message {

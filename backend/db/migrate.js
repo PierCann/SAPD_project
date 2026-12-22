@@ -5,9 +5,20 @@ const { Client } = require('pg');
 async function migrate() {
   const local = existsSync(join(__dirname, '../src/config.ts'));
   const { loadDatabaseUrl } = local ? require('../src/config.ts') : require('../config.js');
-  const client = new Client({ connectionString: loadDatabaseUrl(), connectionTimeoutMillis: 5000 });
+  const connectionString = loadDatabaseUrl();
   const sql = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
-  await client.connect();
+  let client;
+  for (let attempt = 1; ; attempt++) {
+    client = new Client({ connectionString, connectionTimeoutMillis: 5000 });
+    try {
+      await client.connect();
+      break;
+    } catch (error) {
+      await client.end().catch(() => {});
+      if (attempt >= 10 || !['ECONNREFUSED', '57P03', 'ETIMEDOUT', 'EAI_AGAIN'].includes(error.code)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
   try {
     // PostgreSQL runs a single multi-statement query in one implicit transaction.
     await client.query(sql);

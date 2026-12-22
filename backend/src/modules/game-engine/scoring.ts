@@ -78,3 +78,22 @@ export class Round {
     return points;
   }
 }
+
+export const rules = ['EXACT', 'PARTIAL', 'SPEED_BONUS'] as const;
+export interface Settings {
+  scoringRule: typeof rules[number];
+  streakBonus: boolean;
+  firstCorrectBonus: boolean;
+}
+
+export function settings(input: Partial<Settings>): Settings {
+  return { scoringRule: input.scoringRule ?? 'EXACT', streakBonus: input.streakBonus ?? false,
+    firstCorrectBonus: input.firstCorrectBonus ?? false };
+}
+
+export function strategyFor(config: Settings): ScoringStrategy {
+  let strategy: ScoringStrategy = config.scoringRule === 'PARTIAL' ? new PartialScoring()
+    : config.scoringRule === 'SPEED_BONUS' ? new SpeedBonusScoring() : new ExactScoring();
+  if (config.streakBonus) strategy = new StreakBonusDecorator(strategy);
+  return config.firstCorrectBonus ? new FirstCorrectBonusDecorator(strategy) : strategy;
+}
