@@ -7,15 +7,21 @@ export type SessionPhase = 'LOBBY' | 'ACTIVE' | 'ROUND_ENDED' | 'SESSION_FINISHE
 /** Tipologie di sfida del catalogo (Factory Method). */
 export type ChallengeType = 'RICONOSCI_PATTERN' | 'TROVA_ERRORE' | 'RUOLO_CLASSE';
 
-/** Regole di punteggio (Strategy). Il server per ora usa sempre EXACT. */
+/** Regole di punteggio (Strategy). */
 export type ScoringRule = 'EXACT' | 'PARTIAL' | 'SPEED_BONUS';
 
-/** Impostazioni del round. Il server non le riceve ancora. */
-export interface SessionConfig {
-  challengeType: ChallengeType;
+/** Regole di un round: il docente le sceglie con command:start_round, il server le rimanda a tutti. */
+export interface RoundRules {
   scoringRule: ScoringRule;
-  /** Bonus per risposte giuste consecutive (Decorator). */
+  /** 50 punti in più dalla terza risposta giusta di fila (Decorator). */
   streakBonus: boolean;
+  /** 30 punti in più alla prima squadra che risponde giusto (Decorator). */
+  firstCorrectBonus: boolean;
+}
+
+/** Impostazioni del prossimo round. Senza tipo di sfida il server pesca da tutto il catalogo. */
+export interface RoundConfig extends RoundRules {
+  challengeType?: ChallengeType;
 }
 
 /** Risposta di POST /api/sessions. */
@@ -65,7 +71,7 @@ export const ROUND_MS = 30000;
  * Stato della partita: session:sync lo restituisce completo, gli eventi lo aggiornano.
  * La domanda manca se ci si collega a round chiuso; soluzione e classifica mancano a round aperto.
  */
-export interface RoomState extends Partial<Question>, Partial<Solution> {
+export interface RoomState extends Partial<Question>, Partial<Solution>, Partial<RoundRules> {
   sessionId: string;
   phase: SessionPhase;
   currentRoundNumber: number;
@@ -84,7 +90,7 @@ export interface TeamJoinedEvent extends Team {
   lastSequenceNumber: number;
 }
 
-export interface RoundStartedEvent extends Question {
+export interface RoundStartedEvent extends Question, RoundRules {
   lastSequenceNumber: number;
   roundNumber: number;
   expiresAt: number;
@@ -111,7 +117,7 @@ export interface ReplayEvent {
   sequenceNumber: number;
   type: 'TeamJoined' | 'RoundStarted' | 'AnswerSubmitted' | 'ScoreUpdated' | 'RoundEnded' | 'SessionFinished';
   payload: {
-    teamId?: string; teamName?: string; roundNumber?: number; challengeId?: string;
+    teamId?: string; teamName?: string; roundNumber?: number;
     answerId?: string; isCorrect?: boolean; delta?: number;
   };
   occurredAt: string;

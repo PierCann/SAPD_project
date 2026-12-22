@@ -8,7 +8,7 @@ import { useRoom } from '../socket/useRoom';
 import { loadRoom, loadToken } from '../state/teacherStorage';
 import type { Room } from '../types/session';
 
-/** Classifica a tutto schermo da proiettare. Si aggiorna quando il docente chiude un round. */
+/** Classifica a tutto schermo da proiettare. Si aggiorna alla chiusura di ogni round. */
 export function LiveLeaderboardPage() {
   const [token] = useState(loadToken);
   const [room] = useState(loadRoom);
@@ -33,7 +33,7 @@ function Board({ token, room }: { token: string; room: Room }) {
       {state?.phase === 'ACTIVE' && (
         <>
           <RoundStatus state={state} />
-          <p>La classifica si aggiorna quando il docente chiude il round.</p>
+          <p>La classifica si aggiorna alla fine del round.</p>
         </>
       )}
       {state?.leaderboard && (

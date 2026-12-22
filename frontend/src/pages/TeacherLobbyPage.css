@@ -166,10 +166,6 @@
 
 /* Regole del prossimo round */
 .round-setup { padding-block-start: 1.25rem; border-block-start: 2px solid var(--line); }
-.round-setup__facts { margin: 0; display: grid; gap: .5rem; }
-.round-setup__facts div { display: flex; justify-content: space-between; gap: 1rem; }
-.round-setup__facts dt { color: var(--muted); }
-.round-setup__facts dd { margin: 0; font-weight: 650; text-align: end; }
 .round-setup__note { margin: .9rem 0 0; color: var(--muted); font-size: .95rem; }
 .round-setup__fields { margin: 0; padding: 0; border: 0; display: grid; gap: .9rem; }
 .round-setup__field { display: grid; gap: .3rem; font-weight: 600; }
@@ -183,7 +179,8 @@
   font: inherit;
 }
 .round-setup__check { display: flex; align-items: center; gap: .6rem; min-block-size: 2.75rem; }
-.round-setup__check input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--court); }
+.round-setup__fields .round-setup__note { margin: -.4rem 0 0; }
+.round-setup__check input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--court); }
 
 .finale {
   display: grid;

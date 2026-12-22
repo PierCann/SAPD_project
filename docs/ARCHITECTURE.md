@@ -127,8 +127,8 @@ Ogni comando modificante segue 5 passaggi ordinati:
   * `teacher:{sessionId}`: iscritto esclusivamente il docente (riceve metriche live, es. quante squadre hanno già risposto prima della fine del timer).
 
 * **Comandi Client $\rightarrow$ Server (con `commandId` e callback ACK):**
-  * `command:start_round` *(solo `TEACHER`)* $\rightarrow$ Avvia il round successivo con la sfida configurata.
-  * `command:end_round` *(solo `TEACHER`)* $\rightarrow$ Chiude anticipatamente il round in corso.
+  * `command:start_round` *(solo `TEACHER`)* $\rightarrow$ Avvia il round successivo. Impostazioni facoltative: `challengeType`, `scoringRule`, `streakBonus`, `firstCorrectBonus`.
+  * `command:end_round` *(solo `TEACHER`)* $\rightarrow$ Chiude anticipatamente il round in corso; allo scadere del tempo lo chiude il server.
   * `command:submit_answer` *(solo `STUDENT`)* $\rightarrow$ Payload: `{ commandId, sessionId, roundNumber, answerId }`.
   * `session:sync` *(tutti)* $\rightarrow$ Payload: `{ sessionId, lastSequenceNumber }` per riallineamento post-riconnessione.
 

@@ -70,7 +70,7 @@ function apply(frame: ReplayFrame, { type, payload }: ReplayEvent) {
       frame.description = `${team.teamName} prende ${payload.delta} punti`;
       break;
     case 'RoundEnded':
-      frame.description = `Il docente chiude il round ${payload.roundNumber}`;
+      frame.description = `Si chiude il round ${payload.roundNumber}`;
       break;
     case 'SessionFinished':
       frame.description = 'Fine della partita';

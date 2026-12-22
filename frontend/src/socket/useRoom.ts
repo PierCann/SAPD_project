@@ -99,6 +99,7 @@ export function useRoom(token: string, sessionId: string, onAccessProblem: (prob
         ...current, phase: 'ACTIVE', currentRoundNumber: event.roundNumber, expiresAt: event.expiresAt,
         lastSequenceNumber: event.lastSequenceNumber, challengeType: event.challengeType,
         question: event.question, snippet: event.snippet, options: event.options,
+        scoringRule: event.scoringRule, streakBonus: event.streakBonus, firstCorrectBonus: event.firstCorrectBonus,
         answerId: undefined, explanation: undefined, leaderboard: undefined, answered: false,
         progress: { received: 0, total: current.teams.length },
       })));

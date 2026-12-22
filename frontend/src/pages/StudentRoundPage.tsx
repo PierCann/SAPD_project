@@ -153,8 +153,8 @@ function ActiveRound({ state, online, send }: ActiveRoundProps) {
               </button>
             )}
             <p role="status">
-              {answered ? 'Risposta inviata. Aspetta che il docente chiuda il round.'
-                : msLeft === 0 ? 'Tempo scaduto: non avete risposto. Aspetta che il docente chiuda il round.'
+              {answered ? "Risposta inviata. L'esito arriva alla fine del round."
+                : msLeft === 0 ? "Tempo scaduto: non avete risposto. Sta arrivando l'esito."
                   : ''}
             </p>
             <p className="lobby__error" role="alert">{error}</p>

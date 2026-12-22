@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import type { RoomState } from '../types/session';
 import { CodeViewer } from './CodeViewer';
-import { challengeLabels } from './RoundSetup';
+import { challengeLabels, rulesSummary } from './RoundSetup';
 
 /** Domanda e codice; le opzioni arrivano come figli perché cambiano tra docente e studente. */
 export function QuestionView({ state, children }: { state: RoomState; children: ReactNode }) {
+  const rules = rulesSummary(state);
   return (
     <section className="question" aria-labelledby="question-title">
       <div className="question__head">
-        {state.challengeType && <p className="question__type">{challengeLabels[state.challengeType]}</p>}
+        {state.challengeType && <p className="question__type">{challengeLabels[state.challengeType]}{rules && `: ${rules}`}</p>}
         <h2 id="question-title" className="question__title">{state.question}</h2>
       </div>
       <div className="question__body">

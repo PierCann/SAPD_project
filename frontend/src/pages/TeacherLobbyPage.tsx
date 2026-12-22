@@ -13,7 +13,7 @@ import { SolutionCard } from '../components/SolutionCard';
 import { TeamList } from '../components/TeamList';
 import { useRoom, type AccessProblem } from '../socket/useRoom';
 import { clearRoom, clearToken, loadRoom, loadToken, saveRoom } from '../state/teacherStorage';
-import type { Room, SessionPhase } from '../types/session';
+import type { Room, RoundConfig, SessionPhase } from '../types/session';
 import './TeacherLobbyPage.css';
 
 /** Sceglie cosa mostrare: accesso, creazione della partita oppure lobby. */
@@ -135,6 +135,9 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
   const { state, connection, send } = useRoom(token, room.sessionId, onAccessProblem);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [config, setConfig] = useState<RoundConfig>({
+    scoringRule: 'EXACT', streakBonus: false, firstCorrectBonus: false,
+  });
 
   const teams = state?.teams ?? [];
   const active = state?.phase === 'ACTIVE';
@@ -146,7 +149,7 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
     setSending(true);
     setError('');
     const problem = await send(name, name === 'command:end_round'
-      ? { roundNumber: state.currentRoundNumber, final } : {});
+      ? { roundNumber: state.currentRoundNumber, final } : config);
     if (problem === 'UNAUTHORIZED') return onLeave(true);
     if (problem) setError(commandErrors[problem] ?? 'Il comando non è riuscito. Riprova.');
     setSending(false);
@@ -203,7 +206,7 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
             </ol>
           </QuestionView>
           <p id="finish-note" className="lobby__action-note">
-            È l'ultimo round? Usa Termina la partita: si può fare solo mentre un round è aperto.
+            È l'ultimo round? Usa Termina la partita: si può fare solo prima che scada il tempo.
           </p>
         </main>
       ) : finished ? (
@@ -222,11 +225,14 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
         </main>
       ) : state?.phase === 'ROUND_ENDED' ? (
         <main className="lobby lobby__columns">
-          <Leaderboard entries={state.leaderboard ?? []} title={`Classifica dopo il round ${state.currentRoundNumber}`} />
+          <div className="lobby__main">
+            <Leaderboard entries={state.leaderboard ?? []} title={`Classifica dopo il round ${state.currentRoundNumber}`} />
+            <SolutionCard state={state} />
+          </div>
           <div className="lobby__side">
             {start}
             {problem}
-            <SolutionCard state={state} />
+            <RoundSetup config={config} onChange={setConfig} />
           </div>
         </main>
       ) : (
@@ -239,7 +245,7 @@ function Lobby({ token, room, onNewRoom, onLeave, onAccessProblem }: LobbyProps)
           <div className="lobby__side">
             {start}
             {problem}
-            <RoundSetup />
+            <RoundSetup config={config} onChange={setConfig} />
           </div>
         </main>
       )}

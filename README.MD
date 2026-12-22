@@ -4,7 +4,7 @@ Serious game web, multiplayer e in tempo reale, sui design pattern GoF. Progetto
 
 Documentazione: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/IDEE.md`](docs/IDEE.md).
 
-> **Stato.** Si gioca una partita completa con dati veri: ingresso delle squadre, round, classifica, fine partita e replay. Le impostazioni del round sono visibili ma bloccate, perché il backend non le riceve ancora, e il round va chiuso dal docente.
+> **Stato.** Si gioca una partita completa con dati veri: ingresso delle squadre, round, classifica, fine partita e replay. Il docente sceglie tipo di sfida, punteggio e bonus di ogni round; allo scadere del tempo il round si chiude da solo.
 
 ## Come si gioca
 
