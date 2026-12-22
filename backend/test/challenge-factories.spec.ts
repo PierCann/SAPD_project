@@ -1,11 +1,11 @@
-import { JsonCatalogoAdapter } from '../src/modules/game-engine/catalogo/json-catalogo.adapter';
+import { JsonCatalogAdapter } from '../src/modules/game-engine/catalogo/json-catalog.adapter';
 import {
   challengeFactories, ClassRoleChallenge, FindBugChallenge, RecognizePatternChallenge,
 } from '../src/modules/game-engine/challenge-factories';
 import { RoundSource } from '../src/modules/transport/round-source';
 
-const catalog = new JsonCatalogoAdapter();
-const questions = catalog.elenca();
+const catalog = new JsonCatalogAdapter();
+const questions = catalog.list();
 const source = new RoundSource(catalog);
 
 it('creates the product matching each question type', () => {

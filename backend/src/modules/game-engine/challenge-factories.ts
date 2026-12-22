@@ -1,16 +1,16 @@
 import { DomainError } from '../../shared/domain';
-import type { Sfida, TipoSfida } from '../../shared/sfida';
+import type { ChallengeData, ChallengeType } from '../../shared/challenge-data';
 import { ChallengeFactory, type Challenge, type Evaluation } from './challenge';
 
 // Behaviour shared by catalog questions with a single correct option.
 abstract class SingleAnswerChallenge implements Challenge {
-  abstract readonly type: TipoSfida;
+  abstract readonly type: ChallengeType;
   readonly id: string;
   readonly version: number;
   private readonly options: ReadonlySet<string>;
   private readonly correctId: string;
 
-  constructor(question: Sfida) {
+  constructor(question: ChallengeData) {
     this.id = question.id;
     this.version = question.versione;
     this.options = new Set(question.opzioni.map(option => option.id));
@@ -35,19 +35,19 @@ export class ClassRoleChallenge extends SingleAnswerChallenge {
   readonly type = 'RUOLO_CLASSE';
 }
 
-export class RecognizePatternFactory extends ChallengeFactory<Sfida> {
-  createChallenge(question: Sfida) { return new RecognizePatternChallenge(question); }
+export class RecognizePatternFactory extends ChallengeFactory<ChallengeData> {
+  createChallenge(question: ChallengeData) { return new RecognizePatternChallenge(question); }
 }
 
-export class FindBugFactory extends ChallengeFactory<Sfida> {
-  createChallenge(question: Sfida) { return new FindBugChallenge(question); }
+export class FindBugFactory extends ChallengeFactory<ChallengeData> {
+  createChallenge(question: ChallengeData) { return new FindBugChallenge(question); }
 }
 
-export class ClassRoleFactory extends ChallengeFactory<Sfida> {
-  createChallenge(question: Sfida) { return new ClassRoleChallenge(question); }
+export class ClassRoleFactory extends ChallengeFactory<ChallengeData> {
+  createChallenge(question: ChallengeData) { return new ClassRoleChallenge(question); }
 }
 
-export const challengeFactories: Readonly<Record<TipoSfida, ChallengeFactory<Sfida>>> = {
+export const challengeFactories: Readonly<Record<ChallengeType, ChallengeFactory<ChallengeData>>> = {
   RICONOSCI_PATTERN: new RecognizePatternFactory(),
   TROVA_ERRORE: new FindBugFactory(),
   RUOLO_CLASSE: new ClassRoleFactory(),

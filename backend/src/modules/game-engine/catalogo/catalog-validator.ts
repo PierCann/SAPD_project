@@ -1,4 +1,4 @@
-import { ID_OPZIONI, Sfida, TIPI_SFIDA } from '../../../shared/sfida';
+import { OPTION_IDS, ChallengeData, CHALLENGE_TYPES } from '../../../shared/challenge-data';
 
 type Dato = Record<string, unknown>;
 
@@ -10,7 +10,7 @@ function testoValido(v: unknown): v is string {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
-export function validaCatalogo(dati: unknown): Sfida[] {
+export function validateCatalog(dati: unknown): ChallengeData[] {
   const errori: string[] = [];
 
   if (!Array.isArray(dati)) {
@@ -39,8 +39,8 @@ export function validaCatalogo(dati: unknown): Sfida[] {
     if (!Number.isInteger(voce.versione) || (voce.versione as number) < 1) {
       errore('"versione" deve essere un intero >= 1.');
     }
-    if (!TIPI_SFIDA.includes(voce.tipo as never)) {
-      errore(`"tipo" deve essere uno tra: ${TIPI_SFIDA.join(', ')}.`);
+    if (!CHALLENGE_TYPES.includes(voce.tipo as never)) {
+      errore(`"tipo" deve essere uno tra: ${CHALLENGE_TYPES.join(', ')}.`);
     }
     if (!testoValido(voce.pattern)) errore('manca "pattern".');
     if (![1, 2, 3].includes(voce.difficolta as number)) {
@@ -83,7 +83,7 @@ export function validaCatalogo(dati: unknown): Sfida[] {
         }
       });
       const idOrdinati = [...idOpzioni].map(String).sort().join(',');
-      if (idOrdinati !== ID_OPZIONI.join(',')) {
+      if (idOrdinati !== OPTION_IDS.join(',')) {
         errore('gli id delle opzioni devono essere esattamente A, B, C, D (uno ciascuno).');
       }
 
@@ -97,5 +97,5 @@ export function validaCatalogo(dati: unknown): Sfida[] {
     throw new Error(`Catalogo sfide non valido:\n- ${errori.join('\n- ')}`);
   }
 
-  return dati as Sfida[];
+  return dati as ChallengeData[];
 }

@@ -1,24 +1,24 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { Sfida } from '../../../shared/sfida';
-import { CatalogoSfidePort, FiltroSfide } from './catalogo.port';
-import { validaCatalogo } from './validatore-sfide';
+import { ChallengeData } from '../../../shared/challenge-data';
+import { ChallengeCatalogPort, ChallengeFilter } from './challenge-catalog.port';
+import { validateCatalog } from './catalog-validator';
 
-export class JsonCatalogoAdapter implements CatalogoSfidePort {
-  private readonly sfide: Sfida[];
-  private readonly perId: Map<string, Sfida>;
+export class JsonCatalogAdapter implements ChallengeCatalogPort {
+  private readonly sfide: ChallengeData[];
+  private readonly perId: Map<string, ChallengeData>;
 
   constructor(percorsoFile: string = join(__dirname, 'sfide.json')) {
     const contenuto = readFileSync(percorsoFile, 'utf-8');
-    this.sfide = validaCatalogo(JSON.parse(contenuto));
+    this.sfide = validateCatalog(JSON.parse(contenuto));
     this.perId = new Map(this.sfide.map((s) => [s.id, s]));
   }
 
-  trovaPerId(id: string): Sfida | undefined {
+  findById(id: string): ChallengeData | undefined {
     return this.perId.get(id);
   }
 
-  elenca(filtro: FiltroSfide = {}): Sfida[] {
+  list(filtro: ChallengeFilter = {}): ChallengeData[] {
     return this.sfide.filter(
       (s) =>
         (filtro.tipo === undefined || s.tipo === filtro.tipo) &&

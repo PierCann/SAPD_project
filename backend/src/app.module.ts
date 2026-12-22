@@ -8,8 +8,8 @@ import { SessionsService } from './modules/sessions/sessions.service';
 import { SessionsController } from './modules/transport/sessions.controller';
 import { GameGateway } from './modules/transport/game.gateway';
 import { GamePipeline } from './modules/transport/game-pipeline';
-import { CATALOGO_SFIDE } from './modules/game-engine/catalogo/catalogo.port';
-import { JsonCatalogoAdapter } from './modules/game-engine/catalogo/json-catalogo.adapter';
+import { CHALLENGE_CATALOG } from './modules/game-engine/catalogo/challenge-catalog.port';
+import { JsonCatalogAdapter } from './modules/game-engine/catalogo/json-catalog.adapter';
 import { RoundSource } from './modules/transport/round-source';
 import { ReplayController } from './modules/transport/replay.controller';
 import { EventStoreModule } from './modules/event-store/event-store.module';
@@ -22,7 +22,7 @@ export const redact = sensitive.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `
 @Module({
   controllers: [HealthController, SessionsController, ReplayController],
   providers: [AuthService, SessionsService, GamePipeline, GameGateway, RoundSource, {
-    provide: CATALOGO_SFIDE, useFactory: () => new JsonCatalogoAdapter(),
+    provide: CHALLENGE_CATALOG, useFactory: () => new JsonCatalogAdapter(),
   }, {
     provide: ReplayQueryHandler, inject: [EVENT_STORE],
     useFactory: (store: EventStorePort) => new ReplayQueryHandler(store),

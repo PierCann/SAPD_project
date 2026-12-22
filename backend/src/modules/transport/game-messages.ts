@@ -1,4 +1,4 @@
-import { TIPI_SFIDA, type TipoSfida } from '../../shared/sfida';
+import { CHALLENGE_TYPES, type ChallengeType } from '../../shared/challenge-data';
 import { rules, type Settings } from '../game-engine/scoring';
 import { plainToInstance } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, Min, validateSync, ValidateIf } from 'class-validator';
@@ -11,7 +11,7 @@ class WriteDto extends SessionDto {
   @IsUUID('4') commandId!: string;
 }
 class StartDto extends WriteDto {
-  @ValidateIf((_, v) => v !== undefined) @IsIn(TIPI_SFIDA) challengeType?: TipoSfida;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(CHALLENGE_TYPES) challengeType?: ChallengeType;
   @ValidateIf((_, v) => v !== undefined) @IsIn(rules) scoringRule?: Settings['scoringRule'];
   @ValidateIf((_, v) => v !== undefined) @IsBoolean() streakBonus?: boolean;
   @ValidateIf((_, v) => v !== undefined) @IsBoolean() firstCorrectBonus?: boolean;

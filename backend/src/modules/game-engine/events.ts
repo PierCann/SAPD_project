@@ -1,12 +1,12 @@
 import type { DomainEvent } from '../../shared/domain';
-import type { Sfida } from '../../shared/sfida';
+import type { ChallengeData } from '../../shared/challenge-data';
 import type { Settings } from './scoring';
 
 type JsonShape<T> = T extends object ? { [K in keyof T]: JsonShape<T[K]> } : T;
 export interface RoundDetails extends Settings {
-  challengeType: Sfida['tipo'];
-  requestedType?: Sfida['tipo'];
-  catalogEntry: JsonShape<Sfida>;
+  challengeType: ChallengeData['tipo'];
+  requestedType?: ChallengeData['tipo'];
+  catalogEntry: JsonShape<ChallengeData>;
 }
 
 type EventOf<Name extends string, Payload> = DomainEvent & {
