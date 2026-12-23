@@ -118,6 +118,8 @@ it('reconstructs two live rounds from zero and from persisted checkpoints', asyn
   }
   const store = app.get<EventStorePort>(EVENT_STORE);
   const events = await store.readEvents(sessionId);
+  expect(events.filter(event => event.type === 'AnswerSubmitted').map(event => event.payload))
+    .toMatchObject([{ correct: 1, total: 1 }, { correct: 1, total: 1 }]);
   const snapshots = await store.readSnapshots(sessionId, events.length);
   expect(snapshots.map(s => s.sequenceNumber)).toEqual([5, 10]);
   const { rows: [live] } = await pool.query(
@@ -139,7 +141,7 @@ it('reconstructs two live rounds from zero and from persisted checkpoints', asyn
   }
   const history = (await replay(sessionId, teacher).expect(200)).body;
   expect(history.statistics).toEqual({ teamCount: 1, rounds: [
-    { roundNumber: 1, submitted: 1, correct: 1 }, { roundNumber: 2, submitted: 1, correct: 1 },
+    { roundNumber: 1, submitted: 1, correct: 1, partial: 0 }, { roundNumber: 2, submitted: 1, correct: 1, partial: 0 },
   ] });
   expect(history.events).toHaveLength(10);
   expect(history.snapshots[1].state.leaderboard).toEqual(leaderboard);
@@ -161,7 +163,11 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   await join(code, joinId);
   const student = await connect(sessionId, token);
   const publicEvents: string[] = [];
-  student.onAny(name => publicEvents.push(name));
+  const broadcasts: unknown[] = [];
+  student.onAny((name, payload) => {
+    publicEvents.push(name);
+    broadcasts.push(payload);
+  });
   const start = identity(sessionId);
   const answer = { ...identity(sessionId), roundNumber: 1, answerId: 'A' };
   const end = { ...identity(sessionId), roundNumber: 1, final: true };
@@ -195,6 +201,7 @@ it('isolates rooms, commits concurrent retries once, ACKs before broadcast and r
   second.disconnect();
   const reconnected = await connect(sessionId, token);
   const current = await sync(reconnected, sessionId);
+  expect(JSON.stringify([...broadcasts, ...results, current])).not.toMatch(/"(correct|total)":/);
   expect(current).toMatchObject({ state: { phase: 'ACTIVE', lastSequenceNumber: 4, answered: true } });
   for (const key of ['progress', 'leaderboard', 'answerId', 'explanation', 'challengeId', 'pattern']) expect(current).not.toHaveProperty('state.' + key);
   expect(await send(owner, 'command:end_round', end)).toMatchObject({ ok: true, lastSequenceNumber: 6 });

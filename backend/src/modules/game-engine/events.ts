@@ -20,6 +20,7 @@ export type RoundStarted = EventOf<'RoundStarted', Partial<RoundDetails> & {
 }>;
 export type AnswerSubmitted = EventOf<'AnswerSubmitted', {
   roundNumber: number; teamId: string; answerId: string; isCorrect: boolean;
+  correct?: number; total?: number;
 }>;
 export type ScoreUpdated = EventOf<'ScoreUpdated', {
   roundNumber: number; teamId: string; delta: number; correctStreak: number;

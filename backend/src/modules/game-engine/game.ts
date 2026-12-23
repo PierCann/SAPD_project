@@ -147,7 +147,9 @@ export class Game implements GameSubject {
     }, (active.expiresAt - timestamp) / 1000);
 
     return decide([
-      { sessionId, type: 'AnswerSubmitted', payload: { roundNumber, teamId, answerId, isCorrect: correct } },
+      { sessionId, type: 'AnswerSubmitted', payload: {
+        roundNumber, teamId, answerId, isCorrect: correct, correct: evaluation.correct, total: evaluation.total,
+      } },
       { sessionId, type: 'ScoreUpdated', payload: { roundNumber, teamId, delta, correctStreak } },
     ], () => {
       team.lastRound = roundNumber;

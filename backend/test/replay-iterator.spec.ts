@@ -1,3 +1,4 @@
+import { calculateReplayStatistics } from '../src/modules/replay-analytics/replay-statistics';
 import { GameMemento } from '../src/modules/event-store/game-memento';
 import { ReplayIterator } from '../src/modules/replay-analytics/replay-iterator';
 
@@ -47,4 +48,19 @@ it('skips the prefix covered by the closest memento and rejects invalid streams'
   expect(() => replay.seek(4)).toThrow();
   expect(() => new ReplayIterator('s', events.slice(1))).toThrow();
   expect(() => new ReplayIterator('other', [], [snapshot])).toThrow();
+});
+
+it('uses stored deltas for mixed legacy and fractional answers', () => {
+  const stream = [...events,
+    { sessionId: 's', sequenceNumber: 7, type: 'AnswerSubmitted',
+      payload: { roundNumber: 2, teamId: 't', isCorrect: false, correct: 1, total: 2 } },
+    { sessionId: 's', sequenceNumber: 8, type: 'ScoreUpdated', payload: { teamId: 't', delta: 0 } },
+  ];
+  const replay = new ReplayIterator('s', stream);
+  const state = replay.seek(8);
+  expect(state.leaderboard[0].score).toBe(130);
+  expect(calculateReplayStatistics(stream, state)).toEqual({ teamCount: 1, rounds: [
+    { roundNumber: 1, submitted: 1, correct: 1, partial: 0 },
+    { roundNumber: 2, submitted: 1, correct: 0, partial: 1 },
+  ] });
 });

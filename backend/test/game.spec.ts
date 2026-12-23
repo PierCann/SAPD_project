@@ -145,3 +145,13 @@ it('assigns the first bonus once per round and breaks streaks on wrong or missin
   expect(execute(submit('B'))[1].payload).toMatchObject({ delta: 135, correctStreak: 1 });
   expect(execute(submit())[1].payload).toMatchObject({ delta: 105, correctStreak: 1 });
 });
+
+it('records fractional evaluation even when the scoring rule awards zero', () => {
+  execute(new StartRoundCommand(identity(), {
+    id: 'fraction', evaluate: () => ({ correct: 1, total: 2 }),
+  }, 5000, bonuses));
+  expect(execute(submit())).toMatchObject([
+    { type: 'AnswerSubmitted', payload: { isCorrect: false, correct: 1, total: 2 } },
+    { type: 'ScoreUpdated', payload: { delta: 0, correctStreak: 0 } },
+  ]);
+});

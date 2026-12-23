@@ -1,4 +1,4 @@
-import { ChallengeFactory, type Challenge } from '../src/modules/game-engine/challenge';
+import { evaluateMultipleSelection, ChallengeFactory, type Challenge } from '../src/modules/game-engine/challenge';
 import {
   ExactScoring, FirstCorrectBonusDecorator, PartialScoring, Round,
   SpeedBonusScoring, StreakBonusDecorator,
@@ -56,4 +56,31 @@ it('rejects invalid counts, time and non-integral custom scores', () => {
   expect(() => new Round().score({ ...answer('abc'), total: 0 }, 1)).toThrow();
   expect(() => new Round().score(answer('abc'), -1)).toThrow();
   expect(() => new Round({ calculate: () => 1.5 }).score(answer('abc'), 1)).toThrow();
+});
+
+const options = ['A', 'B', 'C', 'D'];
+const solutions = ['A', 'C'];
+
+it.each([
+  [['A', 'C'], 2], [['A'], 1], [['A', 'B'], 0], [['A', 'B', 'C'], 1], [options, 0],
+] as [string[], number][])('penalizes incorrect selections in %j', (ids, correct) => {
+  expect(evaluateMultipleSelection(ids, solutions, options)).toEqual({ correct, total: 2 });
+});
+
+it.each([
+  [[], solutions, options], [['A', 'A'], solutions, options], [['Z'], solutions, options],
+  [['A'], [], options], [['A'], ['A', 'A'], options], [['A'], ['Z'], options],
+  [['A'], solutions, [...options, 'A']], [['A'], solutions, []],
+])('rejects inconsistent IDs %j / %j / %j', (selected, keys, valid) => {
+  expect(() => evaluateMultipleSelection(selected, keys, valid))
+    .toThrow(expect.objectContaining({ code: 'INVALID_ANSWER' }));
+});
+
+it('awards only partial credit and no bonuses for a penalized selection', () => {
+  const evaluation = evaluateMultipleSelection(['A', 'B', 'C'], solutions, options);
+  const input = { ...evaluation, firstCorrect: true, correctStreak: 3 };
+  for (const base of [new ExactScoring(), new PartialScoring(), new SpeedBonusScoring()]) {
+    const both = new FirstCorrectBonusDecorator(new StreakBonusDecorator(base));
+    expect(both.calculate(input, 15)).toBe(base instanceof PartialScoring ? 50 : 0);
+  }
 });
