@@ -118,10 +118,10 @@ function Player({ data }: { data: ReplayData }) {
       </div>
       <table className="leaderboard replay__stats">
         <caption>Risultati di tutta la partita</caption>
-        <thead><tr><th scope="col">Round</th><th scope="col">Hanno risposto</th><th scope="col">Risposte giuste</th></tr></thead>
+        <thead><tr><th scope="col">Round</th><th scope="col">Hanno risposto</th><th scope="col">Risposte giuste</th><th scope="col">In parte giuste</th></tr></thead>
         <tbody>
-          {data.statistics.rounds.map(({ roundNumber, submitted, correct }) => (
-            <tr key={roundNumber}><th scope="row">{roundNumber}</th><td>{submitted} su {teamCount}</td><td>{correct} su {submitted}</td></tr>
+          {data.statistics.rounds.map(({ roundNumber, submitted, correct, partial }) => (
+            <tr key={roundNumber}><th scope="row">{roundNumber}</th><td>{submitted} su {teamCount}</td><td>{correct} su {submitted}</td><td>{partial} su {submitted}</td></tr>
           ))}
         </tbody>
       </table>

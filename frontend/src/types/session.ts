@@ -125,5 +125,5 @@ export interface ReplayEvent {
 
 export interface ReplayData {
   events: ReplayEvent[];
-  statistics: { teamCount: number; rounds: { roundNumber: number; submitted: number; correct: number }[] };
+  statistics: { teamCount: number; rounds: { roundNumber: number; submitted: number; correct: number; partial: number }[] };
 }

@@ -259,6 +259,8 @@ label.choice { border-color: var(--edge); cursor: pointer; }
 .replay__wrong { color: var(--danger); }
 .replay__stats tbody tr { background: var(--surface); }
 .replay__stats tr > :nth-child(2) { text-align: end; }
+.replay__stats tbody td:nth-child(3) { font-weight: 800; }
+.replay__stats tbody td:last-child { font-weight: 560; }
 
 /* Su telefono invio e conferma restano in vista sotto la domanda. */
 @media (max-width: 899px) {
