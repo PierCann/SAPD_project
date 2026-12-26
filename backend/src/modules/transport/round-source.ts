@@ -3,7 +3,7 @@ import type { RoundStarted } from '../game-engine/events';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { DomainError } from '../../shared/domain';
-import type { ChallengeData } from '../../shared/challenge-data';
+import type { AnswerMode, ChallengeData } from '../../shared/challenge-data';
 import { CHALLENGE_CATALOG, type ChallengeCatalogPort } from '../game-engine/catalogo/challenge-catalog.port';
 import type { Challenge } from '../game-engine/challenge';
 import { challengeFactories } from '../game-engine/challenge-factories';
@@ -13,16 +13,15 @@ export interface PlayableRound {
   readonly catalogEntry: ChallengeData;
   readonly settings: Settings;
   readonly challenge: Challenge;
+  readonly durationMs: number;
   readonly question: {
-    challengeType: ChallengeData['tipo']; question: string; snippet: string | null; options: { id: string; text: string }[];
+    challengeType: ChallengeData['tipo']; answerMode: AnswerMode; question: string; snippet: string | null; options: { id: string; text: string }[];
   };
-  readonly solution: { answerId: string; explanation: string };
+  readonly solution: { answerId?: string; answerIds?: readonly string[]; explanation: string };
 }
 
 @Injectable()
 export class RoundSource {
-  readonly durationMs = 30000;
-
   constructor(@Inject(CHALLENGE_CATALOG) private readonly catalog: ChallengeCatalogPort) {}
 
   // Pick a question not used in this session. Once all are used, avoid only the last one.
@@ -51,16 +50,23 @@ export class RoundSource {
 
   // Never expose id or pattern: both reveal the answer (e.g. "obs-001").
   private build(source: ChallengeData): PlayableRound {
+    const multiple = source.answerMode === 'MULTIPLE';
     return {
       catalogEntry: source, settings: settings({}),
       challenge: challengeFactories[source.tipo].createChallenge(source),
+      durationMs: multiple ? 45000 : 30000,
       question: {
         challengeType: source.tipo,
+        answerMode: multiple ? 'MULTIPLE' : 'SINGLE',
         question: source.testo,
         snippet: source.codice?.sorgente ?? null,
         options: source.opzioni.map(({ id, testo }) => ({ id, text: testo })),
       },
-      solution: { answerId: source.rispostaCorrettaId, explanation: source.spiegazione },
+      solution: {
+        ...(source.answerMode === 'MULTIPLE' ? { answerIds: source.risposteCorretteIds }
+          : { answerId: source.rispostaCorrettaId }),
+        explanation: source.spiegazione,
+      },
     };
   }
 

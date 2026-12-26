@@ -13,7 +13,7 @@ import { loadDatabaseUrl, validateConfig } from '../src/config';
 import { configureApp } from '../src/main';
 import { AuthService } from '../src/modules/sessions/auth.service';
 import { GamePipeline } from '../src/modules/transport/game-pipeline';
-import { RoundSource } from '../src/modules/transport/round-source';
+import { RoundSource, type PlayableRound } from '../src/modules/transport/round-source';
 
 jest.setTimeout(20000);
 const schema = 'test_m5_' + randomUUID().replaceAll('-', '');
@@ -67,8 +67,8 @@ afterAll(async () => {
 async function room(): Promise<{ sessionId: string; code: string }> {
   return (await api().post('/api/sessions').auth(teacher, { type: 'bearer' }).expect(201)).body;
 }
-async function join(code: string, commandId = randomUUID()): Promise<{ token: string; teamId: string }> {
-  return (await api().post('/api/sessions/' + code + '/join').send({ teamName: 'Blue', commandId }).expect(201)).body;
+async function join(code: string, commandId = randomUUID(), teamName = 'Blue'): Promise<{ token: string; teamId: string }> {
+  return (await api().post('/api/sessions/' + code + '/join').send({ teamName, commandId }).expect(201)).body;
 }
 function connect(sessionId: string, token?: string) {
   return new Promise<Socket>((resolve, reject) => {
@@ -83,6 +83,7 @@ function send(socket: Socket, name: string, body: object): Promise<unknown> {
   return socket.timeout(4000).emitWithAck(name, body);
 }
 const sync = (socket: Socket, sessionId: string) => send(socket, 'session:sync', { sessionId, lastSequenceNumber: 0 });
+const answerFrom = ({ answerId, answerIds }: PlayableRound['solution']) => answerIds ? { answerIds } : { answerId };
 const identity = (sessionId: string) => ({ sessionId, commandId: randomUUID() });
 const replay = (id: string, token: string) => api().get('/api/sessions/' + id + '/replay').auth(token, { type: 'bearer' });
 
@@ -311,7 +312,7 @@ it('plays different catalog questions and recovers the current one from events, 
     // Same effect as a server restart during the round.
     (app.get(GamePipeline) as unknown as { activeTeams: Map<string, unknown> }).activeTeams.clear();
     expect(await send(student, 'command:submit_answer', {
-      ...identity(sessionId), roundNumber, answerId: solution.answerId,
+      ...identity(sessionId), roundNumber, ...answerFrom(solution),
     })).toMatchObject({ ok: true });
     expect(await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber })).toMatchObject({ ok: true });
     expect(await sync(student, sessionId)).toMatchObject({ state: {
@@ -333,6 +334,7 @@ it('validates settings and replays configured scores after cache loss without le
       .toMatchObject({ error: 'INVALID_PAYLOAD' });
   }
   const store = app.get<EventStorePort>(EVENT_STORE);
+  let speedBonus = 0; // Depends on the duration of the question picked for the last round.
   for (const [index, challengeType] of ['RUOLO_CLASSE', 'TROVA_ERRORE', 'RICONOSCI_PATTERN'].entries()) {
     const roundNumber = index + 1;
     const config = { challengeType, scoringRule: ['PARTIAL', 'EXACT', 'SPEED_BONUS'][index],
@@ -349,8 +351,10 @@ it('validates settings and replays configured scores after cache loss without le
     const payload = (await store.readEvents(sessionId)).at(-1)!.payload;
     expect(payload).toMatchObject({ ...config, challengeId: expect.any(String),
       challengeVersion: app.get(RoundSource).get(String(payload.challengeId)).challenge.version });
-    const answerId = app.get(RoundSource).get(String(payload.challengeId)).solution.answerId;
-    const ack = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber, answerId });
+    const { solution, durationMs } = app.get(RoundSource).get(String(payload.challengeId));
+    const answer = answerFrom(solution);
+    speedBonus = durationMs / 1000;
+    const ack = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber, ...answer });
     expect(ack).toMatchObject({ ok: true });
     messages.push(ack);
     await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber });
@@ -360,13 +364,15 @@ it('validates settings and replays configured scores after cache loss without le
   const events = await store.readEvents(sessionId);
   const snapshots = await store.readSnapshots(sessionId, events.length);
   for (const checkpoints of [[], snapshots]) {
-    expect(new ReplayIterator(sessionId, events, checkpoints).seek(events.length).leaderboard[0].score).toBe(470);
+    expect(new ReplayIterator(sessionId, events, checkpoints).seek(events.length).leaderboard[0].score).toBe(440 + speedBonus);
   }
   messages.push((await replay(sessionId, teacher).expect(200)).body);
   expect(JSON.stringify(messages)).not.toMatch(/challengeId|catalogEntry|commandId|obs-001/);
 });
 
 it('recovers remaining and overdue deadlines once and cancels manual and final closures', async () => {
+  const source = app.get(RoundSource);
+  jest.spyOn(source, 'pick').mockImplementation(() => source.get('obs-001')); // Fixed duration.
   const { sessionId } = await room();
   const owner = await connect(sessionId, teacher);
   const pipeline = app.get(GamePipeline);
@@ -431,4 +437,52 @@ it('restores a configured round on a fresh Nest instance and expires it without 
   now += 2000;
   expect(await ended).toMatchObject({ leaderboard: [expect.objectContaining({ score: 132 })] });
   expect(lookup).not.toHaveBeenCalled();
+});
+
+it('plays a multiple-answer question with partial credit, sync and replay', async () => {
+  const source = app.get(RoundSource);
+  jest.spyOn(source, 'pick').mockImplementation(() => source.get('mul-001')); // Solutions: A and C.
+  const { sessionId, code } = await room();
+  const owner = await connect(sessionId, teacher);
+  const [full, half] = [await join(code), await join(code, randomUUID(), 'Red')];
+  const first = await connect(sessionId, full.token);
+  const second = await connect(sessionId, half.token);
+  const before: unknown[] = [];
+  first.onAny((_, data) => before.push(data));
+  const started = new Promise(resolve => first.once('event:round_started', resolve));
+  const bonuses = { scoringRule: 'PARTIAL', streakBonus: true, firstCorrectBonus: true };
+  expect(await send(owner, 'command:start_round', { ...identity(sessionId), ...bonuses })).toMatchObject({ ok: true });
+  expect(await started).toMatchObject({ answerMode: 'MULTIPLE', expiresAt: now + 45000 });
+  const active = await sync(first, sessionId);
+  expect(active).toMatchObject({ state: { answerMode: 'MULTIPLE' } });
+
+  const base = { ...identity(sessionId), roundNumber: 1 };
+  for (const bad of [{}, { answerIds: [] }, { answerIds: ['A', 'A'] }, { answerIds: null }, { answerIds: 'A' },
+    { answerId: 'A', answerIds: ['A'] }]) {
+    expect(await send(second, 'command:submit_answer', { ...base, ...bad })).toMatchObject({ error: 'INVALID_PAYLOAD' });
+  }
+  for (const bad of [{ answerId: 'A' }, { answerIds: ['A', 'Z'] }]) {
+    expect(await send(second, 'command:submit_answer', { ...base, ...bad })).toMatchObject({ error: 'INVALID_ANSWER' });
+  }
+  expect(await send(second, 'command:submit_answer', { ...base, answerIds: ['C'] })).toMatchObject({ ok: true });
+  const answer = { ...identity(sessionId), roundNumber: 1, answerIds: ['C', 'A'] };
+  const accepted = await send(first, 'command:submit_answer', answer);
+  expect(accepted).toMatchObject({ ok: true });
+  expect(await send(first, 'command:submit_answer', { ...answer, answerIds: ['A', 'C'] })).toEqual(accepted);
+  expect(await send(first, 'command:submit_answer', { ...answer, answerIds: ['A'] })).toMatchObject({ error: 'COMMAND_CONFLICT' });
+  expect(JSON.stringify([...before, active, accepted])).not.toMatch(/answerIds|risposteCorretteIds|explanation|mul-001/);
+
+  const ended = new Promise(resolve => first.once('event:round_ended', resolve));
+  expect(await send(owner, 'command:end_round', { ...identity(sessionId), roundNumber: 1 })).toMatchObject({ ok: true });
+  const solution = { answerIds: ['A', 'C'], leaderboard: [
+    expect.objectContaining({ teamId: full.teamId, score: 130 }), expect.objectContaining({ teamId: half.teamId, score: 50 }),
+  ] };
+  expect(await ended).toMatchObject(solution);
+  expect(await sync(second, sessionId)).toMatchObject({ state: solution });
+  const { body } = await replay(sessionId, teacher).expect(200);
+  expect(body.statistics.rounds).toEqual([{ roundNumber: 1, submitted: 2, correct: 1, partial: 1 }]);
+  expect(body.events.filter((event: { type: string }) => event.type === 'AnswerSubmitted')).toMatchObject([
+    { payload: { answerIds: ['C'], isCorrect: false, correct: 1, total: 2 } },
+    { payload: { answerIds: ['A', 'C'], isCorrect: true, correct: 2, total: 2 } },
+  ]);
 });

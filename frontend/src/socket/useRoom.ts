@@ -98,17 +98,21 @@ export function useRoom(token: string, sessionId: string, onAccessProblem: (prob
       update(current => ({
         ...current, phase: 'ACTIVE', currentRoundNumber: event.roundNumber, expiresAt: event.expiresAt,
         lastSequenceNumber: event.lastSequenceNumber, challengeType: event.challengeType,
+        answerMode: event.answerMode,
         question: event.question, snippet: event.snippet, options: event.options,
         scoringRule: event.scoringRule, streakBonus: event.streakBonus, firstCorrectBonus: event.firstCorrectBonus,
-        answerId: undefined, explanation: undefined, leaderboard: undefined, answered: false,
+        answerId: undefined, answerIds: undefined, explanation: undefined, leaderboard: undefined, answered: false,
         progress: { received: 0, total: current.teams.length },
       })));
     socket.on('event:answer_progress', ({ received, total, roundNumber }: AnswerProgressEvent) =>
       update(current => current.currentRoundNumber === roundNumber
         ? { ...current, progress: { received, total } } : current));
-    socket.on('event:round_ended', ({ lastSequenceNumber, answerId, explanation, leaderboard }: RoundEndedEvent) =>
+    socket.on('event:round_ended', ({
+      lastSequenceNumber, answerId, answerIds, explanation, leaderboard,
+    }: RoundEndedEvent) =>
       update(current => ({
-        ...current, phase: 'ROUND_ENDED', expiresAt: null, lastSequenceNumber, answerId, explanation, leaderboard,
+        ...current, phase: 'ROUND_ENDED', expiresAt: null, lastSequenceNumber,
+        answerId, answerIds, explanation, leaderboard,
       })));
     socket.on('event:session_finished', ({ lastSequenceNumber }: SessionFinishedEvent) =>
       update(current => ({ ...current, phase: 'SESSION_FINISHED', expiresAt: null, lastSequenceNumber })));

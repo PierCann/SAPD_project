@@ -27,7 +27,7 @@ export interface TeamRow {
 
 export interface PreviousCommand {
   type: string; actor: string; role: string; session: string;
-  payload: Partial<RoundStarted['payload']> & { roundNumber: number; answerId?: string }; last: number; finished: boolean;
+  payload: Partial<RoundStarted['payload']> & { roundNumber: number; answerId?: string; answerIds?: string[] }; last: number; finished: boolean;
 }
 
 const stateSql = `SELECT s.id AS "sessionId", p.phase, p.current_round_number AS "currentRoundNumber",

@@ -1,4 +1,4 @@
-import type { ChallengeType, RoundConfig, RoundRules, ScoringRule } from '../types/session';
+import type { ChallengeType, Question, RoundConfig, RoundRules, ScoringRule } from '../types/session';
 
 export const challengeLabels: Record<ChallengeType, string> = {
   RICONOSCI_PATTERN: 'Riconosci il pattern',
@@ -13,16 +13,18 @@ const scoringLabels: Record<ScoringRule, string> = {
 };
 
 const scoringEffects: Record<ScoringRule, string> = {
-  EXACT: '100 punti alla risposta giusta.',
-  PARTIAL: 'Punti in proporzione alle parti giuste. Con le domande di oggi, a risposta unica, vale come il punteggio esatto.',
+  EXACT: '100 punti alla risposta giusta. Se le risposte giuste sono più di una, servono tutte.',
+  PARTIAL: 'Se le risposte giuste sono più di una, i punti sono in proporzione: ogni scelta sbagliata ne annulla una giusta. Nelle altre domande vale come il punteggio esatto.',
   SPEED_BONUS: '100 punti alla risposta giusta, più 1 per ogni secondo rimasto.',
 };
 
 /** Regole del round in una riga, per chi sta giocando. */
-export function rulesSummary({ scoringRule, streakBonus, firstCorrectBonus }: Partial<RoundRules>) {
+export function rulesSummary({ scoringRule, streakBonus, firstCorrectBonus, answerMode }: Partial<RoundRules & Pick<Question, 'answerMode'>>) {
   if (!scoringRule) return '';
   return [
-    scoringRule === 'SPEED_BONUS' ? '100 punti più 1 per ogni secondo rimasto' : '100 punti',
+    scoringRule === 'SPEED_BONUS' ? '100 punti più 1 per ogni secondo rimasto'
+      : scoringRule === 'PARTIAL' && answerMode === 'MULTIPLE' ? 'fino a 100 punti, ogni scelta sbagliata ne annulla una giusta'
+        : '100 punti',
     firstCorrectBonus && '+30 alla prima risposta giusta',
     streakBonus && '+50 dalla terza giusta di fila',
   ].filter(Boolean).join(', ');
@@ -68,7 +70,7 @@ export function RoundSetup({ config, onChange }: Props) {
           <span>+50 dalla terza risposta giusta di fila</span>
         </label>
       </fieldset>
-      <p className="round-setup__note">Il round dura 30 secondi e poi si chiude da solo.</p>
+      <p className="round-setup__note">Il round dura 30 secondi, 45 se le risposte giuste sono più di una, e poi si chiude da solo.</p>
     </section>
   );
 }

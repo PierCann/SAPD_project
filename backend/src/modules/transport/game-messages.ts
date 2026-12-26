@@ -1,7 +1,11 @@
-import { CHALLENGE_TYPES, type ChallengeType } from '../../shared/challenge-data';
+import { CHALLENGE_TYPES, OPTION_IDS, type ChallengeType } from '../../shared/challenge-data';
+import type { Selection } from '../game-engine/challenge';
 import { rules, type Settings } from '../game-engine/scoring';
 import { plainToInstance } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, Min, validateSync, ValidateIf } from 'class-validator';
+import {
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsString, IsUUID, Length, Min,
+  validateSync, ValidateIf,
+} from 'class-validator';
 import { DomainError } from '../../shared/domain';
 
 class SessionDto {
@@ -22,7 +26,16 @@ class EndDto extends WriteDto {
 }
 class AnswerDto extends WriteDto {
   @IsInt() @Min(1) roundNumber!: number;
-  @IsString() @Length(1, 128) answerId!: string;
+  // SINGLE questions use answerId, MULTIPLE ones answerIds: never both.
+  @ValidateIf(body => body.answerId !== undefined || body.answerIds === undefined)
+  @IsString() @Length(1, 128) answerId?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(OPTION_IDS.length) @ArrayUnique() @IsString({ each: true })
+  answerIds?: string[];
+}
+// Sorted, so that a retry matches whatever the selection order.
+export function selectionOf({ answerId, answerIds }: { answerId?: string; answerIds?: readonly string[] }): Selection {
+  return answerIds ? [...answerIds].sort() : answerId!;
 }
 class SyncDto extends SessionDto {
   @IsInt() @Min(0) lastSequenceNumber!: number;
@@ -42,6 +55,9 @@ export function parseMessage(name: Message['name'], raw: unknown): Message {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new DomainError('INVALID_PAYLOAD', name);
   const dto = plainToInstance<SessionDto, object>(messages[name], raw);
   if (validateSync(dto, { whitelist: true, forbidNonWhitelisted: true }).length) {
+    throw new DomainError('INVALID_PAYLOAD', name);
+  }
+  if (dto instanceof AnswerDto && dto.answerId !== undefined && dto.answerIds !== undefined) {
     throw new DomainError('INVALID_PAYLOAD', name);
   }
   dto.sessionId = dto.sessionId.toLowerCase();

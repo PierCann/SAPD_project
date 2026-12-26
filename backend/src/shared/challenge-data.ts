@@ -7,7 +7,7 @@ export interface AnswerOption {
   testo: string;
 }
 
-export interface ChallengeData {
+interface ChallengeBase {
   id: string;
   versione: number;
   tipo: ChallengeType;
@@ -18,11 +18,18 @@ export interface ChallengeData {
 
   opzioni: [AnswerOption, AnswerOption, AnswerOption, AnswerOption];
 
-  rispostaCorrettaId: OptionId;
   spiegazione: string;
 }
 
-export type PublicChallengeData = Omit<ChallengeData, 'rispostaCorrettaId' | 'spiegazione'>;
+export type AnswerMode = 'SINGLE' | 'MULTIPLE';
+
+// Senza answerMode la sfida ha una sola risposta corretta.
+export type ChallengeData = ChallengeBase & (
+  | { answerMode?: 'SINGLE'; rispostaCorrettaId: OptionId }
+  | { answerMode: 'MULTIPLE'; risposteCorretteIds: OptionId[] }
+);
+
+export type PublicChallengeData = Omit<ChallengeBase, 'spiegazione'> & { answerMode?: AnswerMode };
 
 export const OPTION_IDS: readonly OptionId[] = ['A', 'B', 'C', 'D'];
 export const CHALLENGE_TYPES: readonly ChallengeType[] = [
@@ -32,6 +39,7 @@ export const CHALLENGE_TYPES: readonly ChallengeType[] = [
 ];
 
 export function toPublicChallenge(sfida: ChallengeData): PublicChallengeData {
-  const { rispostaCorrettaId, spiegazione, ...pubblica } = sfida;
-  return pubblica;
+  // Solo i campi elencati: soluzione e spiegazione non possono finire tra quelli pubblici.
+  const { id, versione, tipo, pattern, difficolta, testo, codice, opzioni, answerMode } = sfida;
+  return { id, versione, tipo, pattern, difficolta, testo, codice, opzioni, answerMode };
 }

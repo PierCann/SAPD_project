@@ -5,11 +5,13 @@ import { getReplay } from '../api/sessions';
 import { AppBar } from '../components/AppBar';
 import { Leaderboard } from '../components/Leaderboard';
 import { ReplayControls } from '../components/ReplayControls';
-import { ReplayIterator } from '../state/ReplayIterator';
+import { joinIds } from '../state/answers';
+import { ReplayIterator, outcomeLabels, type AnswerOutcome } from '../state/ReplayIterator';
 import { clearToken, loadRoom, loadToken } from '../state/teacherStorage';
 import type { ReplayData } from '../types/session';
 
 const STEP_MS = 1200;
+const outcomeMarks: Record<AnswerOutcome, string> = { right: '✓', partial: '~', wrong: '✕' };
 
 /** Rivede la partita aperta in questa scheda: il server non ha un elenco delle partite passate. */
 export function ReplayDebriefPage() {
@@ -105,9 +107,9 @@ function Player({ data }: { data: ReplayData }) {
               {frame.answers.map(answer => (
                 <li key={answer.teamId}>
                   <span>{answer.teamName}</span>
-                  <span className={answer.isCorrect ? 'replay__right' : 'replay__wrong'}>
-                    {answer.answerId} <span aria-hidden="true">{answer.isCorrect ? '✓' : '✕'}</span>{' '}
-                    {answer.isCorrect ? 'giusta' : 'sbagliata'}
+                  <span className={`replay__${answer.outcome}`}>
+                    {joinIds(answer.answerIds)} <span aria-hidden="true">{outcomeMarks[answer.outcome]}</span>{' '}
+                    {outcomeLabels[answer.outcome]}
                   </span>
                 </li>
               ))}

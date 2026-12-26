@@ -1,6 +1,6 @@
 import type { RoundDetails } from './events';
 import { DomainError, type GameCommand as CommandIdentity } from '../../shared/domain';
-import type { Challenge } from './challenge';
+import type { Challenge, Selection } from './challenge';
 import type { Game } from './game';
 import type { ScoringStrategy } from './scoring';
 
@@ -32,7 +32,7 @@ export class StartRoundCommand extends Command {
 export class SubmitAnswerCommand extends Command {
   readonly action = 'submit';
   constructor(identity: CommandIdentity, readonly roundNumber: number,
-    readonly teamId: string, readonly answerId: string) {
+    readonly teamId: string, readonly selection: Selection) {
     super(identity);
   }
 }

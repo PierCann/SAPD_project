@@ -398,5 +398,127 @@
     ],
     "rispostaCorrettaId": "A",
     "spiegazione": "CaffeBase è l'oggetto di base che viene arricchito: è il ConcreteComponent. L'interfaccia Bevanda è il Component (IComponent) e ConLatte è un ConcreteDecorator (ComponentDecoratorImpl)."
+  },
+  {
+    "id": "mul-001",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Observer",
+    "difficolta": 1,
+    "testo": "Quali di questi pattern sono comportamentali?",
+    "opzioni": [
+      { "id": "A", "testo": "Observer" },
+      { "id": "B", "testo": "Factory Method" },
+      { "id": "C", "testo": "Strategy" },
+      { "id": "D", "testo": "Decorator" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["A", "C"],
+    "spiegazione": "Observer e Strategy riguardano la comunicazione e le responsabilità tra oggetti, quindi sono comportamentali. Factory Method è creazionale, Decorator è strutturale."
+  },
+  {
+    "id": "mul-002",
+    "versione": 1,
+    "tipo": "RICONOSCI_PATTERN",
+    "pattern": "Strategy",
+    "difficolta": 3,
+    "testo": "Quali pattern GoF sono combinati nel frammento seguente?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Sconto {\n  calcola(prezzo: number): number;\n}\n\nclass ScontoStudenti implements Sconto {\n  calcola(prezzo: number) {\n    return prezzo * 0.8;\n  }\n}\n\nclass ConBuono implements Sconto {\n  constructor(private sconto: Sconto) {}\n\n  calcola(prezzo: number) {\n    return this.sconto.calcola(prezzo) - 5;\n  }\n}\n\nclass Cassa {\n  constructor(private sconto: Sconto) {}\n\n  totale(prezzo: number) {\n    return this.sconto.calcola(prezzo);\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Strategy" },
+      { "id": "B", "testo": "Singleton" },
+      { "id": "C", "testo": "Observer" },
+      { "id": "D", "testo": "Decorator" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["A", "D"],
+    "spiegazione": "Cassa delega il calcolo a uno Sconto sostituibile: è lo Strategy. ConBuono avvolge un altro Sconto con la stessa interfaccia e ne modifica il risultato: è il Decorator."
+  },
+  {
+    "id": "mul-003",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Singleton",
+    "difficolta": 2,
+    "testo": "Questa classe vuole essere un Singleton. Quali errori contiene?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Configurazione {\n  private static istanza: Configurazione;\n\n  constructor() {}\n\n  static getIstanza() {\n    return new Configurazione();\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Il costruttore è pubblico" },
+      { "id": "B", "testo": "Il campo istanza è static" },
+      { "id": "C", "testo": "getIstanza crea un oggetto nuovo a ogni chiamata" },
+      { "id": "D", "testo": "Il metodo getIstanza è static" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["A", "C"],
+    "spiegazione": "Il costruttore deve essere privato e getIstanza deve restituire sempre la stessa istanza. Il campo e il metodo static sono invece corretti."
+  },
+  {
+    "id": "mul-004",
+    "versione": 1,
+    "tipo": "TROVA_ERRORE",
+    "pattern": "Observer",
+    "difficolta": 2,
+    "testo": "Questo Observer non funziona come dovrebbe. Quali errori contiene?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "class Meteo {\n  private osservatori: Osservatore[] = [];\n\n  iscrivi(o: Osservatore) {\n    this.osservatori = [o];\n  }\n\n  rimuovi(o: Osservatore) {}\n\n  imposta(t: number) {\n    this.osservatori[0]?.aggiorna(t);\n  }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "La lista degli osservatori è privata" },
+      { "id": "B", "testo": "iscrivi cancella gli osservatori già presenti" },
+      { "id": "C", "testo": "rimuovi non toglie l'osservatore" },
+      { "id": "D", "testo": "imposta avvisa solo il primo osservatore" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["B", "C", "D"],
+    "spiegazione": "Il Subject (ConcreteObservable) deve poter aggiungere, rimuovere e avvisare tutti gli osservatori. Tenere privata la lista è invece corretto."
+  },
+  {
+    "id": "mul-005",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Decorator",
+    "difficolta": 3,
+    "testo": "Nel pattern Decorator, quali classi sono ConcreteDecorator (ComponentDecoratorImpl)?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Componente {\n  disegna(): void;\n}\n\nclass AreaTesto implements Componente {\n  disegna() {}\n}\n\nabstract class Decoratore implements Componente {\n  constructor(protected c: Componente) {}\n  disegna() { this.c.disegna(); }\n}\n\nclass ConBordo extends Decoratore {}\n\nclass ConScorrimento extends Decoratore {}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "AreaTesto" },
+      { "id": "B", "testo": "ConBordo" },
+      { "id": "C", "testo": "Decoratore" },
+      { "id": "D", "testo": "ConScorrimento" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["B", "D"],
+    "spiegazione": "ConBordo e ConScorrimento estendono Decoratore, che è il Decorator astratto (ComponentDecorator). AreaTesto è il ConcreteComponent."
+  },
+  {
+    "id": "mul-006",
+    "versione": 1,
+    "tipo": "RUOLO_CLASSE",
+    "pattern": "Strategy",
+    "difficolta": 2,
+    "testo": "Nel pattern Strategy, quali abbinamenti tra classe e ruolo sono corretti?",
+    "codice": {
+      "linguaggio": "typescript",
+      "sorgente": "interface Percorso {\n  calcola(da: string, a: string): string;\n}\n\nclass InAuto implements Percorso {\n  calcola() { return 'strada'; }\n}\n\nclass APiedi implements Percorso {\n  calcola() { return 'sentiero'; }\n}\n\nclass Navigatore {\n  constructor(private percorso: Percorso) {}\n  cambia(p: Percorso) { this.percorso = p; }\n}"
+    },
+    "opzioni": [
+      { "id": "A", "testo": "Navigatore è il Context" },
+      { "id": "B", "testo": "Percorso è la Strategy (interfaccia IStrategy)" },
+      { "id": "C", "testo": "InAuto è il Context" },
+      { "id": "D", "testo": "APiedi è una ConcreteStrategy" }
+    ],
+    "answerMode": "MULTIPLE",
+    "risposteCorretteIds": ["A", "B", "D"],
+    "spiegazione": "Navigatore usa una strategia sostituibile, quindi è il Context. Percorso è l'interfaccia comune, InAuto e APiedi sono le ConcreteStrategy."
   }
 ]

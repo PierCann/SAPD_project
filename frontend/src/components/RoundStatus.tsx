@@ -9,7 +9,7 @@ export function RoundStatus({ state, children }: { state: RoomState; children?: 
   return (
     <section className="round-status" aria-labelledby="round-status-title">
       <h1 id="round-status-title" className="round-status__title">Round {state.currentRoundNumber}</h1>
-      <CountdownTimer msLeft={msLeft} />
+      <CountdownTimer msLeft={msLeft} answerMode={state.answerMode} />
       {state.progress && (
         <p className="round-status__answers">
           <strong>{state.progress.received} su {state.progress.total}</strong> hanno risposto

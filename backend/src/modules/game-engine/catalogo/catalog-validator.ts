@@ -87,8 +87,25 @@ export function validateCatalog(dati: unknown): ChallengeData[] {
         errore('gli id delle opzioni devono essere esattamente A, B, C, D (uno ciascuno).');
       }
 
-      if (!idOpzioni.includes(voce.rispostaCorrettaId)) {
-        errore('"rispostaCorrettaId" non corrisponde a nessuna opzione.');
+      if (voce.answerMode === 'MULTIPLE') {
+        const corrette = voce.risposteCorretteIds;
+        if (voce.rispostaCorrettaId !== undefined) {
+          errore('una sfida MULTIPLE non può avere "rispostaCorrettaId".');
+        }
+        if (!Array.isArray(corrette) || corrette.length < 2 || corrette.length > 3 ||
+            new Set(corrette).size !== corrette.length || corrette.some((id) => !idOpzioni.includes(id))) {
+          errore('"risposteCorretteIds" deve contenere 2 o 3 id di opzioni, senza ripetizioni.');
+        }
+      } else {
+        if (voce.answerMode !== undefined && voce.answerMode !== 'SINGLE') {
+          errore('"answerMode" deve essere SINGLE o MULTIPLE.');
+        }
+        if (voce.risposteCorretteIds !== undefined) {
+          errore('"risposteCorretteIds" richiede "answerMode": "MULTIPLE".');
+        }
+        if (!idOpzioni.includes(voce.rispostaCorrettaId)) {
+          errore('"rispostaCorrettaId" non corrisponde a nessuna opzione.');
+        }
       }
     }
   });

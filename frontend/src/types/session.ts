@@ -7,6 +7,9 @@ export type SessionPhase = 'LOBBY' | 'ACTIVE' | 'ROUND_ENDED' | 'SESSION_FINISHE
 /** Tipologie di sfida del catalogo (Factory Method). */
 export type ChallengeType = 'RICONOSCI_PATTERN' | 'TROVA_ERRORE' | 'RUOLO_CLASSE';
 
+/** Una sola risposta giusta, oppure più di una. */
+export type AnswerMode = 'SINGLE' | 'MULTIPLE';
+
 /** Regole di punteggio (Strategy). */
 export type ScoringRule = 'EXACT' | 'PARTIAL' | 'SPEED_BONUS';
 
@@ -54,18 +57,22 @@ export interface AnswerOption {
 /** Parte pubblica della domanda. */
 export interface Question {
   challengeType: ChallengeType;
+  /** Se manca, la risposta giusta è una sola. */
+  answerMode?: AnswerMode;
   question: string;
   snippet: string | null;
   options: AnswerOption[];
 }
 
+/** A seconda della domanda c'è answerId oppure answerIds, mai entrambi. */
 export interface Solution {
-  answerId: string;
+  answerId?: string;
+  answerIds?: string[];
   explanation: string;
 }
 
-/** Durata fissata dal server (backend/src/modules/transport/round-source.ts). */
-export const ROUND_MS = 30000;
+/** Durate fissate dal server (backend/src/modules/transport/round-source.ts). */
+export const ROUND_MS: Record<AnswerMode, number> = { SINGLE: 30000, MULTIPLE: 45000 };
 
 /**
  * Stato della partita: session:sync lo restituisce completo, gli eventi lo aggiornano.
@@ -118,7 +125,9 @@ export interface ReplayEvent {
   type: 'TeamJoined' | 'RoundStarted' | 'AnswerSubmitted' | 'ScoreUpdated' | 'RoundEnded' | 'SessionFinished';
   payload: {
     teamId?: string; teamName?: string; roundNumber?: number;
-    answerId?: string; isCorrect?: boolean; delta?: number;
+    answerId?: string; answerIds?: string[]; isCorrect?: boolean; delta?: number;
+    /** Quante risposte giuste valgono, tolte quelle sbagliate. Mancano nelle partite più vecchie. */
+    correct?: number; total?: number;
   };
   occurredAt: string;
 }

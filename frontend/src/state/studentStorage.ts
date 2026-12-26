@@ -36,15 +36,17 @@ export function clearTeam() {
 }
 
 // Il server non rimanda la risposta scelta: la ricordiamo qui per mostrarla dopo un ricaricamento.
-export function saveAnswer(sessionId: string, roundNumber: number, answerId: string) {
-  sessionStorage.setItem(ANSWER, JSON.stringify([sessionId, roundNumber, answerId]));
+export function saveAnswer(sessionId: string, roundNumber: number, answerIds: string[]) {
+  sessionStorage.setItem(ANSWER, JSON.stringify([sessionId, roundNumber, answerIds]));
 }
 
-export function loadAnswer(sessionId: string, roundNumber: number): string | null {
+export function loadAnswer(sessionId: string, roundNumber: number): string[] {
   try {
-    const [session, round, answer] = JSON.parse(sessionStorage.getItem(ANSWER) ?? '[]') as unknown[];
-    return session === sessionId && round === roundNumber && typeof answer === 'string' ? answer : null;
+    const [session, round, saved] = JSON.parse(sessionStorage.getItem(ANSWER) ?? '[]') as unknown[];
+    if (session !== sessionId || round !== roundNumber) return [];
+    // Prima si salvava una lettera sola, senza elenco.
+    return (Array.isArray(saved) ? saved : [saved]).filter(id => typeof id === 'string');
   } catch {
-    return null;
+    return [];
   }
 }

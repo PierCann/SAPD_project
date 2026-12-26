@@ -91,7 +91,7 @@ export default function ({ sessionId, tokens }) {
         deliveries.add(1);
         const { roundNumber } = data;
         if (event === 'event:round_started' && !teacher) {
-          send('submit_answer', { roundNumber, answerId: 'A' });
+          send('submit_answer', { roundNumber, ...(data.answerMode === 'MULTIPLE' ? { answerIds: ['A'] } : { answerId: 'A' }) });
         } else if (event === 'event:answer_progress' && teacher && data.received === teams) {
           send('end_round', { roundNumber, final: roundNumber === rounds });
         } else if (event === 'event:round_ended' && teacher && roundNumber < rounds) {

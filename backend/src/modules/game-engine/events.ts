@@ -19,7 +19,8 @@ export type RoundStarted = EventOf<'RoundStarted', Partial<RoundDetails> & {
   roundNumber: number; challengeId: string; challengeVersion?: number; expiresAt: number;
 }>;
 export type AnswerSubmitted = EventOf<'AnswerSubmitted', {
-  roundNumber: number; teamId: string; answerId: string; isCorrect: boolean;
+  roundNumber: number; teamId: string; isCorrect: boolean;
+  answerId?: string; answerIds?: readonly string[]; // Only one, depending on the answer mode.
   correct?: number; total?: number;
 }>;
 export type ScoreUpdated = EventOf<'ScoreUpdated', {

@@ -13,7 +13,7 @@ import { SessionQueue } from '../game-engine/session-queue';
 import { AuthService, type Principal } from '../sessions/auth.service';
 import { SessionsService, type PreviousCommand, type TeamRow } from '../sessions/sessions.service';
 import { RoundSource, type PlayableRound } from './round-source';
-import type { Ack, Message } from './game-messages';
+import { selectionOf, type Ack, type Message } from './game-messages';
 import { progress, ranking, SessionRoomObserver, TeacherRoomObserver } from './room-observers';
 
 type Write = Exclude<Message, { name: 'session:sync' }>;
@@ -81,7 +81,7 @@ export class GamePipeline {
       : message.name === 'command:end_round' ? row.type === 'RoundEnded' &&
         row.payload.roundNumber === message.body.roundNumber && row.finished === !!message.body.final
       : row.type === 'AnswerSubmitted' && row.payload.roundNumber === message.body.roundNumber &&
-        row.payload.answerId === message.body.answerId;
+        JSON.stringify(selectionOf(row.payload)) === JSON.stringify(selectionOf(message.body));
     if (!matches || row.session !== sessionId || row.actor !== user.sub || row.role !== user.role) {
       throw new DomainError('COMMAND_CONFLICT', 'Conflicting retry');
     }
@@ -190,12 +190,12 @@ export class GamePipeline {
       ? { ...this.source.pick(await this.sessions.playedChallenges(sessionId), message.body.challengeType),
           settings: settings(message.body) } : current;
     const command = message.name === 'command:start_round'
-      ? new StartRoundCommand(message.body, next!.challenge, this.source.durationMs,
+      ? new StartRoundCommand(message.body, next!.challenge, next!.durationMs,
         strategyFor(next!.settings), { ...next!.settings, challengeType: next!.question.challengeType,
           requestedType: message.body.challengeType, catalogEntry: next!.catalogEntry })
       : message.name === 'command:end_round'
         ? new EndRoundCommand(message.body, message.body.roundNumber, message.body.final)
-        : new SubmitAnswerCommand(message.body, message.body.roundNumber, user.sub, message.body.answerId);
+        : new SubmitAnswerCommand(message.body, message.body.roundNumber, user.sub, selectionOf(message.body));
     const decision = command.execute(game);
     const [first, second] = decision.events;
     const last = state.lastSequenceNumber + decision.events.length;

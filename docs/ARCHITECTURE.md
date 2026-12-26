@@ -129,14 +129,14 @@ Ogni comando modificante segue 5 passaggi ordinati:
 * **Comandi Client $\rightarrow$ Server (con `commandId` e callback ACK):**
   * `command:start_round` *(solo `TEACHER`)* $\rightarrow$ Avvia il round successivo. Impostazioni facoltative: `challengeType`, `scoringRule`, `streakBonus`, `firstCorrectBonus`.
   * `command:end_round` *(solo `TEACHER`)* $\rightarrow$ Chiude anticipatamente il round in corso; allo scadere del tempo lo chiude il server.
-  * `command:submit_answer` *(solo `STUDENT`)* $\rightarrow$ Payload: `{ commandId, sessionId, roundNumber, answerId }`.
+  * `command:submit_answer` *(solo `STUDENT`)* $\rightarrow$ Payload: `{ commandId, sessionId, roundNumber, answerId }` se la domanda ha una sola risposta giusta, `answerIds` (elenco) al posto di `answerId` se ne ha più di una. Mai entrambi.
   * `session:sync` *(tutti)* $\rightarrow$ Payload: `{ sessionId, lastSequenceNumber }` per riallineamento post-riconnessione.
 
 * **Notifiche Server $\rightarrow$ Client (Pub/Sub):**
   * `event:team_joined` $\rightarrow$ Notifica l'ingresso di una nuova squadra in lobby.
-  * `event:round_started` $\rightarrow$ Invia tipo di sfida, domanda, snippet di codice, opzioni e `expiresAt` (timestamp server). Non include id né pattern della sfida: svelerebbero la risposta.
+  * `event:round_started` $\rightarrow$ Invia tipo di sfida, `answerMode` (`SINGLE` o `MULTIPLE`), domanda, snippet di codice, opzioni e `expiresAt` (timestamp server: 30 secondi, 45 per le domande `MULTIPLE`). Non include id né pattern della sfida: svelerebbero la risposta.
   * `event:answer_progress` *(solo room `teacher:{sessionId}`)* $\rightarrow$ Aggiorna in tempo reale il contatore risposte ricevute.
-  * `event:round_ended` $\rightarrow$ Invia soluzione corretta, spiegazione del pattern GoF e classifica aggiornata.
+  * `event:round_ended` $\rightarrow$ Invia le soluzioni corrette (`answerId` o `answerIds`), spiegazione del pattern GoF e classifica aggiornata.
   * `event:session_finished` $\rightarrow$ Chiude la partita e mostra il podio finale.
 
 ---

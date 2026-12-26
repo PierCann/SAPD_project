@@ -1,37 +1,44 @@
 import { DomainError } from '../../shared/domain';
 import type { ChallengeData, ChallengeType } from '../../shared/challenge-data';
-import { ChallengeFactory, type Challenge, type Evaluation } from './challenge';
+import {
+  ChallengeFactory, evaluateMultipleSelection, type Challenge, type Evaluation, type Selection,
+} from './challenge';
 
-// Behaviour shared by catalog questions with a single correct option.
-abstract class SingleAnswerChallenge implements Challenge {
+// Behaviour shared by catalog questions, with one or more correct options.
+abstract class CatalogChallenge implements Challenge {
   abstract readonly type: ChallengeType;
   readonly id: string;
   readonly version: number;
-  private readonly options: ReadonlySet<string>;
-  private readonly correctId: string;
+  private readonly options: readonly string[];
+  private readonly solution: Selection;
 
   constructor(question: ChallengeData) {
     this.id = question.id;
     this.version = question.versione;
-    this.options = new Set(question.opzioni.map(option => option.id));
-    this.correctId = question.rispostaCorrettaId;
+    this.options = question.opzioni.map(option => option.id);
+    this.solution = question.answerMode === 'MULTIPLE' ? question.risposteCorretteIds : question.rispostaCorrettaId;
   }
 
-  evaluate(answerId: string): Evaluation {
-    if (!this.options.has(answerId)) throw new DomainError('INVALID_ANSWER', 'Unknown option');
-    return { correct: Number(answerId === this.correctId), total: 1 };
+  evaluate(selection: Selection): Evaluation {
+    if (typeof this.solution !== 'string') {
+      if (typeof selection === 'string') throw new DomainError('INVALID_ANSWER', 'Expected a list of options');
+      return evaluateMultipleSelection(selection, this.solution, this.options);
+    }
+    if (typeof selection !== 'string') throw new DomainError('INVALID_ANSWER', 'Expected a single option');
+    if (!this.options.includes(selection)) throw new DomainError('INVALID_ANSWER', 'Unknown option');
+    return { correct: Number(selection === this.solution), total: 1 };
   }
 }
 
-export class RecognizePatternChallenge extends SingleAnswerChallenge {
+export class RecognizePatternChallenge extends CatalogChallenge {
   readonly type = 'RICONOSCI_PATTERN';
 }
 
-export class FindBugChallenge extends SingleAnswerChallenge {
+export class FindBugChallenge extends CatalogChallenge {
   readonly type = 'TROVA_ERRORE';
 }
 
-export class ClassRoleChallenge extends SingleAnswerChallenge {
+export class ClassRoleChallenge extends CatalogChallenge {
   readonly type = 'RUOLO_CLASSE';
 }
 

@@ -134,11 +134,11 @@ export class Game implements GameSubject {
     }
 
     if (timestamp >= active.expiresAt) throw new DomainError('ROUND_EXPIRED', 'Answer window closed');
-    const { teamId, answerId } = command;
+    const { teamId, selection } = command;
     const team = this.teams.get(teamId);
     if (!team) throw new DomainError('UNKNOWN_TEAM', 'Team not registered');
     if (team.lastRound === roundNumber) throw new DomainError('ALREADY_ANSWERED', 'Answer already accepted');
-    const evaluation = active.challenge.evaluate(answerId);
+    const evaluation = active.challenge.evaluate(selection);
     const correct = isCorrect(evaluation);
     const previous = team.lastRound === roundNumber - 1 ? team.streak : 0;
     const correctStreak = correct ? previous + 1 : 0;
@@ -148,7 +148,8 @@ export class Game implements GameSubject {
 
     return decide([
       { sessionId, type: 'AnswerSubmitted', payload: {
-        roundNumber, teamId, answerId, isCorrect: correct, correct: evaluation.correct, total: evaluation.total,
+        roundNumber, teamId, ...(typeof selection === 'string' ? { answerId: selection } : { answerIds: selection }),
+        isCorrect: correct, correct: evaluation.correct, total: evaluation.total,
       } },
       { sessionId, type: 'ScoreUpdated', payload: { roundNumber, teamId, delta, correctStreak } },
     ], () => {

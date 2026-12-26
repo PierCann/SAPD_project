@@ -1,5 +1,8 @@
 import { DomainError } from '../../shared/domain';
 
+// One option ID for SINGLE questions, a list for MULTIPLE ones.
+export type Selection = string | readonly string[];
+
 export type Evaluation = Readonly<{ correct: number; total: number }>;
 
 export function evaluateMultipleSelection(
@@ -21,8 +24,8 @@ export function evaluateMultipleSelection(
 export interface Challenge {
   readonly id: string;
   readonly version?: number; // Catalog revision, kept in the event for replay.
-  // Pure evaluation of a server-resolved option, including multi-part answers.
-  evaluate(answerId: string): Evaluation;
+  // Pure evaluation of server-resolved options, including multi-part answers.
+  evaluate(selection: Selection): Evaluation;
 }
 
 export abstract class ChallengeFactory<Question> {

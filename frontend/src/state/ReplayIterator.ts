@@ -1,10 +1,16 @@
+import { answerList, joinIds } from './answers';
 import type { LeaderboardEntry, ReplayEvent } from '../types/session';
+
+export type AnswerOutcome = 'right' | 'partial' | 'wrong';
+export const outcomeLabels: Record<AnswerOutcome, string> = {
+  right: 'giusta', partial: 'in parte giusta', wrong: 'sbagliata',
+};
 
 export interface ReplayAnswer {
   teamId: string;
   teamName: string;
-  answerId: string;
-  isCorrect: boolean;
+  answerIds: string[];
+  outcome: AnswerOutcome;
 }
 
 /** Partita ricostruita fino a un certo evento. */
@@ -56,13 +62,14 @@ function apply(frame: ReplayFrame, { type, payload }: ReplayEvent) {
       for (const entry of frame.leaderboard) entry.lastRoundDelta = 0;
       frame.description = `Inizia il round ${payload.roundNumber}`;
       break;
-    case 'AnswerSubmitted':
+    case 'AnswerSubmitted': {
       if (!team) throw new Error('Risposta di una squadra sconosciuta');
-      frame.answers.push({
-        teamId: team.teamId, teamName: team.teamName, answerId: payload.answerId!, isCorrect: payload.isCorrect === true,
-      });
-      frame.description = `${team.teamName} risponde ${payload.answerId}: ${payload.isCorrect ? 'giusta' : 'sbagliata'}`;
+      const answerIds = answerList(payload);
+      const outcome = payload.isCorrect ? 'right' : payload.correct ? 'partial' : 'wrong';
+      frame.answers.push({ teamId: team.teamId, teamName: team.teamName, answerIds, outcome });
+      frame.description = `${team.teamName} risponde ${joinIds(answerIds)}: ${outcomeLabels[outcome]}`;
       break;
+    }
     case 'ScoreUpdated':
       if (!team) throw new Error('Punti di una squadra sconosciuta');
       team.score += payload.delta!;
