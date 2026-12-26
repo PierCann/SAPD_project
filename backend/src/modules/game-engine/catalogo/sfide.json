@@ -1,7 +1,7 @@
 [
   {
     "id": "obs-001",
-    "versione": 1,
+    "versione": 2,
     "tipo": "RICONOSCI_PATTERN",
     "pattern": "Observer",
     "difficolta": 1,
@@ -17,7 +17,7 @@
       { "id": "D", "testo": "State" }
     ],
     "rispostaCorrettaId": "A",
-    "spiegazione": "Il Termometro (Subject) mantiene una lista di osservatori e li notifica a ogni cambiamento. È la struttura tipica dell'Observer."
+    "spiegazione": "Il Termometro, cioè il Subject (ConcreteObservable), mantiene una lista di osservatori e li notifica a ogni cambiamento. È la struttura tipica dell'Observer."
   },
   {
     "id": "dec-001",
@@ -161,7 +161,7 @@
   },
   {
     "id": "obs-002",
-    "versione": 1,
+    "versione": 2,
     "tipo": "TROVA_ERRORE",
     "pattern": "Observer",
     "difficolta": 1,
@@ -177,7 +177,7 @@
       { "id": "D", "testo": "Osservatore è definito come interfaccia" }
     ],
     "rispostaCorrettaId": "B",
-    "spiegazione": "Dopo ogni cambiamento di stato il Subject deve chiamare aggiorna() su tutti gli osservatori. Qui imposta() modifica il valore e basta, quindi nessuno viene avvisato."
+    "spiegazione": "Dopo ogni cambiamento di stato il Subject (ConcreteObservable) deve chiamare aggiorna() su tutti gli osservatori. Qui imposta() modifica il valore e basta, quindi nessuno viene avvisato."
   },
   {
     "id": "str-002",
@@ -281,7 +281,7 @@
   },
   {
     "id": "str-001",
-    "versione": 1,
+    "versione": 2,
     "tipo": "RUOLO_CLASSE",
     "pattern": "Strategy",
     "difficolta": 2,
@@ -292,7 +292,7 @@
     },
     "opzioni": [
       { "id": "A", "testo": "Context" },
-      { "id": "B", "testo": "Strategy (interfaccia)" },
+      { "id": "B", "testo": "Strategy (interfaccia IStrategy)" },
       { "id": "C", "testo": "ConcreteStrategy" },
       { "id": "D", "testo": "Client" }
     ],
@@ -301,7 +301,7 @@
   },
   {
     "id": "obs-003",
-    "versione": 1,
+    "versione": 2,
     "tipo": "RUOLO_CLASSE",
     "pattern": "Observer",
     "difficolta": 2,
@@ -311,13 +311,13 @@
       "sorgente": "interface Osservatore {\n  aggiorna(t: number): void;\n}\n\nclass Display implements Osservatore {\n  aggiorna(t: number) {\n    console.log('Temperatura: ' + t);\n  }\n}\n\nclass Sensore {\n  private osservatori: Osservatore[] = [];\n\n  iscrivi(o: Osservatore) {\n    this.osservatori.push(o);\n  }\n\n  imposta(t: number) {\n    this.osservatori.forEach((o) => o.aggiorna(t));\n  }\n}"
     },
     "opzioni": [
-      { "id": "A", "testo": "Subject" },
+      { "id": "A", "testo": "Subject (ConcreteObservable)" },
       { "id": "B", "testo": "ConcreteObserver" },
-      { "id": "C", "testo": "Observer (interfaccia)" },
+      { "id": "C", "testo": "Observer (interfaccia IObserver)" },
       { "id": "D", "testo": "Client" }
     ],
     "rispostaCorrettaId": "B",
-    "spiegazione": "Display implementa l'interfaccia Osservatore con un comportamento concreto (stampare la temperatura): è un ConcreteObserver. Il Subject è Sensore, che li notifica."
+    "spiegazione": "Display implementa l'interfaccia Osservatore con un comportamento concreto (stampare la temperatura): è un ConcreteObserver. Il Subject (ConcreteObservable) è Sensore, che li notifica."
   },
   {
     "id": "cmd-003",
@@ -381,7 +381,7 @@
   },
   {
     "id": "dec-003",
-    "versione": 1,
+    "versione": 2,
     "tipo": "RUOLO_CLASSE",
     "pattern": "Decorator",
     "difficolta": 3,
@@ -392,11 +392,11 @@
     },
     "opzioni": [
       { "id": "A", "testo": "ConcreteComponent" },
-      { "id": "B", "testo": "Decorator" },
-      { "id": "C", "testo": "ConcreteDecorator" },
-      { "id": "D", "testo": "Component (interfaccia)" }
+      { "id": "B", "testo": "Decorator (ComponentDecorator)" },
+      { "id": "C", "testo": "ConcreteDecorator (ComponentDecoratorImpl)" },
+      { "id": "D", "testo": "Component (interfaccia IComponent)" }
     ],
     "rispostaCorrettaId": "A",
-    "spiegazione": "CaffeBase è l'oggetto di base che viene arricchito: è il ConcreteComponent. L'interfaccia Bevanda è il Component e ConLatte è un ConcreteDecorator."
+    "spiegazione": "CaffeBase è l'oggetto di base che viene arricchito: è il ConcreteComponent. L'interfaccia Bevanda è il Component (IComponent) e ConLatte è un ConcreteDecorator (ComponentDecoratorImpl)."
   }
 ]

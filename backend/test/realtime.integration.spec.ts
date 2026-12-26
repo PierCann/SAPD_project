@@ -303,7 +303,8 @@ it('plays different catalog questions and recovers the current one from events, 
   for (const roundNumber of [1, 2, 3]) {
     expect(await send(owner, 'command:start_round', identity(sessionId))).toMatchObject({ ok: true });
     const { payload } = (await store.readEvents(sessionId)).findLast(event => event.type === 'RoundStarted')!;
-    expect(payload).toMatchObject({ roundNumber, challengeVersion: 1 });
+    expect(payload).toMatchObject({ roundNumber,
+      challengeVersion: source.get(payload.challengeId as string).challenge.version });
     played.add(payload.challengeId as string);
     const { question, solution } = source.get(payload.challengeId as string);
     expect(await sync(student, sessionId)).toMatchObject({ state: { phase: 'ACTIVE', ...question } });
@@ -346,7 +347,8 @@ it('validates settings and replays configured scores after cache loss without le
     expect(current).toMatchObject({ state: config });
     messages.push(current);
     const payload = (await store.readEvents(sessionId)).at(-1)!.payload;
-    expect(payload).toMatchObject({ ...config, challengeId: expect.any(String), challengeVersion: 1 });
+    expect(payload).toMatchObject({ ...config, challengeId: expect.any(String),
+      challengeVersion: app.get(RoundSource).get(String(payload.challengeId)).challenge.version });
     const answerId = app.get(RoundSource).get(String(payload.challengeId)).solution.answerId;
     const ack = await send(student, 'command:submit_answer', { ...identity(sessionId), roundNumber, answerId });
     expect(ack).toMatchObject({ ok: true });
