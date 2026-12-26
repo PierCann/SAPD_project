@@ -23,7 +23,7 @@ Documento di riferimento condiviso per lo sviluppo coordinato di **Frontend**, *
 * **Validazione & Sicurezza:** `class-validator` + `class-transformer`, JWT con ruoli (`TEACHER`, `STUDENT`), `argon2` per l'hashing delle password dei docenti.
 * **Persistenza:** PostgreSQL (singola istanza con tabella `domain_events` append-only e tabelle di proiezione CQRS aggiornate nella stessa transazione).
 * **Infrastruttura & Reverse Proxy:** Docker + Docker Compose (3 container: `nginx`, `backend`, `postgres`), Nginx (terminazione TLS/WSS, servizio file statici della SPA e proxy verso REST/Socket.IO).
-* **Osservabilità & Testing:** Pino (log JSON strutturati con redazione automatica dei campi sensibili), Jest + Supertest (unit, integrazione, concorrenza, replay deterministico) e k6 (load test fino a 50 utenti simultanei).
+* **Osservabilità & Testing:** Pino (log JSON strutturati con redazione automatica dei campi sensibili) e Jest + Supertest (unit, integrazione, concorrenza, replay deterministico).
 
 ---
 
@@ -165,7 +165,7 @@ Ogni comando modificante segue 5 passaggi ordinati:
 
 ### Obiettivi di Qualità Verificabili (NFR / QA)
 
-* **Latenza (NFR-01, NFR-02):** Validazione comando lato server $P95 \le 200\text{ ms}$; propagazione aggiornamento ai client $P95 \le 300\text{ ms}$ fino a 50 utenti simultanei.
+* **Latenza (NFR-01, NFR-02):** Validazione comando lato server $P95 \le 200\text{ ms}$; propagazione aggiornamento ai client $P95 \le 300\text{ ms}$ fino a 50 utenti simultanei. Sono obiettivi di progetto, non ancora misurati con un test di carico.
 * **Coerenza e Idempotenza (NFR-03, NFR-04):** Nessun punteggio duplicato in caso di invii concorrenti o ritrasmissioni dello stesso `commandId`.
 * **Resilienza (NFR-06):** Riallineamento completo dello stato del client entro $5\text{ s}$ dalla riconnessione.
 * **Determinismo Replay (NFR-08, NFR-10):** La riesecuzione degli eventi salvati produce lo stesso identico stato finale registrato durante la partita live.
